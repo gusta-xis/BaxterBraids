@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { motion, useScroll, useSpring } from 'framer-motion';
 import { ArrowLeft, ArrowUpRight, CalendarDays, Check, Heart, Search, Sparkles, UserRound, MessageCircle } from 'lucide-react';
-import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { money, services, Service } from './data';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { categories, priceLabel, services, type Service } from './data';
+import { displayDay, isFutureSlot, localTime, requestMessage, times, type RequestDetails } from './booking';
 import { BraidTryOn } from './BraidTryOn';
 
 const WA_NUMBER=(import.meta.env.VITE_WHATSAPP_NUMBER||'').replace(/\D/g,'');
@@ -11,7 +12,22 @@ function Brand(){return <Link className="brand" to="/">Baxter Braids<span classN
 function Header(){return <header className="header"><Brand/><nav><Link to="/#sobre">Sobre</Link><Link to="/catalogo">Tranças</Link><Link to="/#contato">Contato</Link></nav><Link className="mini-cta" to="/catalogo">Estilos</Link></header>}
 function Button({to,children,outline=false}:{to:string;children:React.ReactNode;outline?:boolean}){return <Link className={`button ${outline?'outline':''}`} to={to}>{children}<ArrowUpRight size={17}/></Link>}
 function Reveal({children,className=''}:{children:React.ReactNode;className?:string}){return <motion.div className={className} initial={{opacity:0,y:35}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.18}} transition={{duration:.6,ease:[.22,1,.36,1]}}>{children}</motion.div>}
-function ServiceCard({item,index=0}:{item:Service;index?:number}){return <motion.div initial={{opacity:0,y:28}} whileInView={{opacity:1,y:0}} viewport={{once:true}} transition={{delay:(index%4)*.08,duration:.35}} whileHover={{y:-9}}><Link className="service-card" to={`/estilo/${item.id}`}><div className="card-media"><img src={item.image} alt={item.name}/><span className="card-index">{String(index+1).padStart(2,'0')}</span><span className="card-arrow"><ArrowUpRight/></span></div><div className="card-copy"><h3>{item.name}</h3><p>{money(item.price)}</p></div></Link></motion.div>}
+function ModelPhoto({ item, detail = false }: { item: Service; detail?: boolean }) {
+  const [width, height, x, y] = detail ? item.detailFrame : item.cardFrame;
+  const frameWidth = detail ? 390 : 165;
+  const frameHeight = detail ? 420 : 171;
+  const style = {
+    '--photo-width': `${width / frameWidth * 100}%`,
+    '--photo-height': `${height / frameHeight * 100}%`,
+    '--photo-left': `${x / frameWidth * 100}%`,
+    '--photo-top': `${y / frameHeight * 100}%`,
+  } as React.CSSProperties;
+  return <img src={item.image} alt={item.name} style={style}
+    className={detail && item.mirrorDetail ? 'mirrored' : undefined}
+    loading={detail ? 'eager' : 'lazy'} decoding="async" />;
+}
+
+function ServiceCard({item,index=0}:{item:Service;index?:number}){return <motion.div initial={{opacity:0,y:28}} whileInView={{opacity:1,y:0}} viewport={{once:true}} transition={{delay:(index%4)*.08,duration:.35}} whileHover={{y:-9}}><Link className="service-card" to={`/estilo/${item.id}`}><div className="card-media"><ModelPhoto item={item} /><span className="card-index">{String(index+1).padStart(2,'0')}</span><span className="card-arrow"><ArrowUpRight/></span></div><div className="card-copy"><h3>{item.name}</h3><p>{priceLabel(item)}</p></div></Link></motion.div>}
 function Home(){return <><Header/><main>
   <section className="hero"><div className="hero-grid"/><motion.div className="hero-copy" initial={{opacity:0,x:-45}} animate={{opacity:1,x:0}} transition={{duration:.8}}><h1>Seu cabelo.<br/><em>Sua marca.</em></h1><p>Tranças autorais, acabamento preciso e estilos que duram. Feitos para marcar presença.</p><div className="actions"><Button to="/catalogo">Escolher meu estilo</Button><Button outline to="/catalogo">Ver estilos</Button></div></motion.div><motion.img className="hero-girl" src="/assets/home-04.png" alt="Ilustração Baxter Braids" initial={{opacity:0,scale:.92,x:60}} animate={{opacity:1,scale:1,x:0}} transition={{duration:1,ease:[.22,1,.36,1]}}/></section>
   <div className="marquee" aria-label="Seu cabelo, sua marca, sua presença, seu movimento"><div className="marquee-track"><span>SEU CABELO ✣ SUA MARCA ✣ SUA PRESENÇA ✣ SEU MOVIMENTO ✣ </span><span aria-hidden="true">SEU CABELO ✣ SUA MARCA ✣ SUA PRESENÇA ✣ SEU MOVIMENTO ✣ </span><span aria-hidden="true">SEU CABELO ✣ SUA MARCA ✣ SUA PRESENÇA ✣ SEU MOVIMENTO ✣ </span><span aria-hidden="true">SEU CABELO ✣ SUA MARCA ✣ SUA PRESENÇA ✣ SEU MOVIMENTO ✣ </span></div></div>
@@ -20,20 +36,64 @@ function Home(){return <><Header/><main>
   <section className="process wrap"><Reveal><span className="eyebrow">SEM ENROLAÇÃO</span><h2>Como funciona</h2></Reveal><div className="process-grid">{[['01','Escolha seu estilo','Explore o catálogo e encontre sua próxima assinatura.'],['02','Escolha uma opção','Selecione a data, o horário e deixe uma observação.'],['03','Confirme no WhatsApp','A profissional confirma disponibilidade e detalhes.']].map((x,i)=><Reveal className="step" key={x[0]}><b>{x[0]}</b><h3>{x[1]}</h3><p>{x[2]}</p><span className="step-line" style={{width:`${30+i*18}%`}}/></Reveal>)}</div></section>
   <Reveal className="cta wrap"><div><h2>Marque presença.</h2></div><img src="/assets/home-04.png" alt=""/><div><p>Escolha seu estilo.<br/>O resto a gente constrói junto.</p><Button to="/catalogo">Escolher meu estilo</Button></div></Reveal>
  </main><Footer/></>}
-function Catalog(){const [q,setQ]=useState(''); const [filter,setFilter]=useState('Todos'); const filtered=useMemo(()=>services.filter(s=>(filter==='Todos'||s.category===filter)&&s.name.toLowerCase().includes(q.toLowerCase())),[q,filter]); return <><Header/><main className="catalog wrap"><Reveal><span className="eyebrow">CATÁLOGO BAXTER BRAIDS</span><h1>Encontre a trança perfeita<br/><em>para você</em></h1></Reveal><div className="search"><Search size={18}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Busque por modelo ou estilo"/></div><div className="filters">{['Todos','Box braids','Nagô','Com cachos'].map(x=><button className={filter===x?'active':''} onClick={()=>setFilter(x)} key={x}>{x}</button>)}</div><div className="catalog-meta"><span>{filtered.length} modelos encontrados</span><span>Ordenar: <b>destaques</b></span></div><div className="catalog-grid"><AnimatePresence>{filtered.map((s,i)=><ServiceCard item={s} index={i} key={s.id}/>)}</AnimatePresence></div></main><Footer/></>}
+function normalize(value: string) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+}
+
+function Catalog() {
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('Todos');
+  const query = normalize(q);
+  const filtered = services.filter(item =>
+    (filter === 'Todos' || item.category === filter || (filter === 'Com cachos' && item.curls))
+    && normalize(item.name).includes(query)
+  );
+
+  return <><Header /><main className="catalog wrap">
+    <Reveal><span className="eyebrow">CATÁLOGO BAXTER BRAIDS</span>
+      <h1>Encontre a trança perfeita<br /><em>para você</em></h1>
+    </Reveal>
+    <div className="search"><Search size={18} />
+      <input aria-label="Buscar modelo" value={q} onChange={e => setQ(e.target.value)} placeholder="Busque por modelo ou estilo" />
+    </div>
+    <div className="filters">
+      {['Todos', ...categories, 'Com cachos'].map(x =>
+        <button aria-pressed={filter === x} className={filter === x ? 'active' : ''} onClick={() => setFilter(x)} key={x}>{x}</button>
+      )}
+    </div>
+    <div className="catalog-meta" role="status">
+      <span>{filtered.length === 1 ? '1 modelo encontrado' : filtered.length + ' modelos encontrados'}</span>
+    </div>
+    {!filtered.length && <button className="button outline" onClick={() => { setQ(''); setFilter('Todos'); }}>Limpar busca e filtros</button>}
+    <div className="catalog-grid">
+      {filtered.map((s, i) => <ServiceCard item={s} index={i} key={s.id} />)}
+    </div>
+  </main><Footer /></>;
+}
+
 function Detail() {
   const { id } = useParams();
-  const nav = useNavigate();
-  const item = services.find(x => x.id === id) || services[11];
+  const item = services.find(x => x.id === id);
   const [fav, setFav] = useState(false);
+  useEffect(() => {
+    try { setFav(localStorage.getItem('baxter:favorite:' + id) === '1'); }
+    catch { setFav(false); }
+  }, [id]);
+  if (!item) return <Navigate replace to="/catalogo" />;
+
+  function toggleFavorite() {
+    setFav(!fav);
+    try { localStorage.setItem('baxter:favorite:' + id, fav ? '0' : '1'); }
+    catch { /* Mantém a seleção em memória quando o navegador bloqueia o armazenamento. */ }
+  }
 
   return (
     <main className="detail">
       <div className="detail-photo">
-        <img src={item.image} alt={item.name} />
+        <ModelPhoto item={item} detail />
         <div className="detail-shade" />
-        <button className="round back" onClick={() => nav(-1)}><ArrowLeft /></button>
-        <button className={`round fav ${fav ? 'on' : ''}`} onClick={() => setFav(!fav)}>
+        <Link className="round back" to="/catalogo" aria-label="Voltar ao catálogo"><ArrowLeft /></Link>
+        <button className={`round fav ${fav ? 'on' : ''}`} onClick={toggleFavorite} aria-pressed={fav} aria-label="Favoritar modelo">
           <Heart fill={fav ? 'currentColor' : 'none'} />
         </button>
       </div>
@@ -41,26 +101,108 @@ function Detail() {
       <motion.section className="detail-copy" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }}>
         <span className="eyebrow">ESTILO SELECIONADO</span>
         <h1>{item.name}</h1>
-        <p className="lead">Volumosa, confortável e com acabamento que chama atenção sem pedir licença.</p>
+        <p className="lead">{item.subtitle}</p>
         <div className="metrics">
-          <div><small>Preço</small><b>{money(item.price)}</b></div>
+          <div><small>Preço</small><b>{priceLabel(item)}</b></div>
           <div><small>Duração</small><b>{item.duration}</b></div>
           <div><small>Manutenção</small><b>{item.maintenance}</b></div>
         </div>
-        <BraidTryOn key={item.id} item={item} />
         <h2>Sobre o modelo</h2>
         <p>{item.description}</p>
         <h2>Cuidados</h2>
         <p>{item.care}</p>
-        <small>O valor pode variar conforme comprimento, volume e material escolhido.</small>
-        <Link className="button full" to={`/agendar/${item.id}`}>Escolher este modelo <ArrowUpRight size={17} /></Link>
+        <small>O valor pode variar conforme comprimento, volume e material.</small>
+        <Link className="button full" to={`/agendar/${item.id}`}>Escolher este modelo</Link>
+        <BraidTryOn key={item.id} item={item} />
       </motion.section>
     </main>
   );
 }
-function Schedule(){const {id}=useParams(); const nav=useNavigate(); const item=services.find(x=>x.id===id)||services[0]; const [day,setDay]=useState('20'); const [time,setTime]=useState('14:00'); const [notes,setNotes]=useState(''); return <><Header/><main className="schedule wrap"><section><button className="round" onClick={()=>nav(-1)}><ArrowLeft/></button><span className="eyebrow">SOLICITAR HORÁRIO</span><h1>Escolha seu horário</h1><h2>Escolha uma data</h2><div className="choices">{[['18','SEG'],['19','TER'],['20','QUA'],['21','QUI'],['22','SEX']].map(x=><button className={day===x[0]?'active':''} onClick={()=>setDay(x[0])} key={x[0]}><b>{x[0]}</b><small>{x[1]}</small></button>)}</div><h2>Horários disponíveis</h2><div className="times">{['09:00','11:00','14:00','16:30'].map(x=><button className={time===x?'active':''} onClick={()=>setTime(x)} key={x}>{x}</button>)}</div></section><section><div className="summary"><span className="eyebrow">RESUMO</span><h3>{item.name}</h3><p>{money(item.price)} · aprox. {item.duration}</p><b>Estilo selecionado</b></div><h2>Alguma observação?</h2><textarea value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Ex.: prefiro tranças mais finas e gostaria de conversar sobre a cor."/><button className="button full" onClick={()=>nav(`/confirmacao/${item.id}`,{state:{day,time,notes}})}>Revisar solicitação <CalendarDays size={17}/></button><small className="helper">O horário só será confirmado pela profissional no WhatsApp.</small></section></main></>}
-function Confirmation(){const {id}=useParams(); const item=services.find(x=>x.id===id)||services[0]; const location=useLocation(); const state=location.state as {day?:string,time?:string}|null; const text=encodeURIComponent(`Olá! Gostaria de solicitar ${item.name}, dia ${state?.day||'20'} às ${state?.time||'14:00'}.`); return <main className="confirmation"><Header/><motion.div className="check" initial={{scale:0,rotate:-20}} animate={{scale:1,rotate:0}}><Check/></motion.div><motion.div initial={{opacity:0,y:25}} animate={{opacity:1,y:0}} transition={{delay:.2}}><h1>Solicitação pronta</h1><p>Envie os dados pelo WhatsApp para confirmar a disponibilidade.</p><div className="summary"><span className="eyebrow">RESUMO</span><h3>{item.name}</h3><p>Dia {state?.day||'20'} · {state?.time||'14:00'} · aprox. {item.duration}</p><b>{money(item.price)}</b></div><a className="button full" href={`${WA}?text=${text}`}>Enviar pelo WhatsApp <MessageCircle size={17}/></a><Link className="button outline full" to="/">Voltar para o início</Link></motion.div></main>}
+function Schedule() {
+  const { id } = useParams();
+  const item = services.find(service => service.id === id);
+  const nav = useNavigate();
+  const [day, setDay] = useState('');
+  const [time, setTime] = useState('');
+  const [notes, setNotes] = useState('');
+  const [now, setNow] = useState(() => localTime());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(localTime()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  if (!item) return <Navigate replace to="/catalogo" />;
+  const valid = isFutureSlot(day, time, now);
+  return <><Header />
+    <form className="schedule wrap" onSubmit={e => {
+      e.preventDefault();
+      if (!isFutureSlot(day, time)) {
+        setNow(localTime());
+        return;
+      }
+      nav(`/confirmacao/${item.id}`, { state: { id: item.id, day, time, notes } });
+    }}>
+      <section>
+        <Link className="round" to={`/estilo/${item.id}`} aria-label="Voltar ao modelo"><ArrowLeft /></Link>
+        <span className="eyebrow">SOLICITAR HORÁRIO</span>
+        <h1>Escolha seu horário</h1>
+        <h2><label htmlFor="day">Escolha uma data</label></h2>
+        <input id="day" type="date" required min={now.slice(0, 10)} value={day}
+          onChange={e => { setDay(e.target.value); setTime(''); }} />
+        <h2>Horário de preferência</h2>
+        <div className="times">
+          {times.map(slot => <button type="button" key={slot} disabled={!isFutureSlot(day, slot, now)}
+            className={time === slot && valid ? 'active' : ''} aria-pressed={time === slot && valid}
+            onClick={() => setTime(slot)}>{slot}</button>)}
+        </div>
+        {day && !times.some(slot => isFutureSlot(day, slot, now)) &&
+          <p role="status">Não há horários futuros nesse dia. Escolha outra data.</p>}
+      </section>
+      <section>
+        <div className="summary">
+          <span className="eyebrow">ESTILO SELECIONADO</span>
+          <h3>{item.name}</h3><b>{priceLabel(item)}</b>
+        </div>
+        <h2><label htmlFor="notes">Alguma observação?</label></h2>
+        <textarea id="notes" value={notes} onChange={e => setNotes(e.target.value)}
+          placeholder="Ex.: prefiro tranças mais finas e gostaria de conversar sobre a cor." />
+        <button className="button full" disabled={!valid}>Revisar solicitação <CalendarDays size={17} /></button>
+        <small className="helper">Horário de Brasília. A profissional confirma a disponibilidade pelo WhatsApp.</small>
+      </section>
+    </form>
+  </>;
+}
+
+function Confirmation() {
+  const { id } = useParams();
+  const item = services.find(service => service.id === id);
+  const state = useLocation().state as RequestDetails | null;
+  if (!item) return <Navigate replace to="/catalogo" />;
+  if (!state || state.id !== id || typeof state.notes !== 'string' || !isFutureSlot(state.day, state.time)) {
+    return <Navigate replace to={`/agendar/${item.id}`} />;
+  }
+
+  const text = encodeURIComponent(requestMessage(item.name, state));
+  return <main className="confirmation">
+    <Header />
+    <motion.div className="check" initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: 0 }}><Check /></motion.div>
+    <motion.div initial={{ opacity: 0, y: 25 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .2 }}>
+      <h1>Solicitação pronta</h1>
+      <p>Envie os dados pelo WhatsApp para confirmar a disponibilidade.</p>
+      <div className="summary">
+        <span className="eyebrow">RESUMO</span>
+        <h3>{item.name}</h3>
+        <p>{displayDay(state.day)} · {state.time}</p>
+        <b>{priceLabel(item)}</b>
+        {state.notes.trim() && <p className="notes">Observações: {state.notes.trim()}</p>}
+      </div>
+      <a className="button full" href={`${WA}?text=${text}`}>Enviar pelo WhatsApp <MessageCircle size={17} /></a>
+      <Link className="button outline full" to="/">Voltar para o início</Link>
+    </motion.div>
+  </main>;
+}
 function Footer(){return <footer id="contato"><div><Brand/><p>Escolha seu estilo. A confirmação do horário acontece pelo WhatsApp.</p></div><div className="social"><a href="https://instagram.com/baxter_braids" target="_blank" rel="noreferrer"><img src="/assets/instagram.svg" alt=""/> Instagram</a><a href={WA}><img src="/assets/whatsapp.svg" alt=""/> WhatsApp</a></div><div className="footer-signature" aria-hidden="true"><img src="/assets/baxter-signature.svg" alt=""/></div><small>© 2026 Baxter Braids. Todos os direitos reservados.</small></footer>}
 function ScrollToTop(){const {pathname,hash}=useLocation(); useEffect(()=>{if(hash){requestAnimationFrame(()=>document.getElementById(hash.slice(1))?.scrollIntoView())}else{window.scrollTo({top:0,left:0,behavior:'instant'})}},[pathname,hash]); return null}
-function App(){const {scrollYProgress}=useScroll(); const scaleX=useSpring(scrollYProgress,{stiffness:100,damping:30}); return <><ScrollToTop/><motion.div className="progress" style={{scaleX}}/><Routes><Route path="/" element={<Home/>}/><Route path="/catalogo" element={<Catalog/>}/><Route path="/estilo/:id" element={<Detail/>}/><Route path="/agendar/:id" element={<Schedule/>}/><Route path="/confirmacao/:id" element={<Confirmation/>}/></Routes></>}
+function App(){const {scrollYProgress}=useScroll(); const scaleX=useSpring(scrollYProgress,{stiffness:100,damping:30}); return <><ScrollToTop/><motion.div className="progress" style={{scaleX}}/><Routes><Route path="/" element={<Home/>}/><Route path="/catalogo" element={<Catalog/>}/><Route path="/estilo/:id" element={<Detail/>}/><Route path="/agendar/:id" element={<Schedule/>}/><Route path="/confirmacao/:id" element={<Confirmation/>}/><Route path="*" element={<Navigate replace to="/catalogo" />}/></Routes></>}
 export default App;
