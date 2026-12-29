@@ -6,7 +6,20 @@ import "./styles.css";
 
 import { Route, Routes } from "react-router-dom";
 const Admin = React.lazy(() => import("./admin/Admin"));
-ReactDOM.createRoot(document.getElementById("root")!).render(
+// O Vite na porta 5173 só serve a interface pública. A sessão da
+// demonstração e a API usam a mesma origem em 127.0.0.1:5174.
+const localDemo =
+  import.meta.env.DEV &&
+  (location.hostname === "localhost" || location.hostname === "127.0.0.1") &&
+  ((location.port === "5173" &&
+    import.meta.env.VITE_PANEL_ENABLED !== "true" &&
+    /^\/admin(?:\/|$)/i.test(location.pathname)) ||
+    (location.port === "5174" && import.meta.env.MODE === "demo" &&
+      location.hostname === "localhost"));
+
+if (localDemo) {
+  location.replace("http://127.0.0.1:5174" + location.pathname);
+} else ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
       <React.Suspense fallback="Carregando…">
