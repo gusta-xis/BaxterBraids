@@ -94,6 +94,9 @@ function TryOnContent({ item }: { item: Service }) {
     }, 4_000);
 
     void (async () => {
+      // O StrictMode pode cancelar a montagem antes do primeiro acesso ao Worker.
+      await Promise.resolve();
+      if (controller.signal.aborted) return;
       try {
         const response = await fetch(API_ENDPOINT, { signal: controller.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
         const status = response.ok ? await response.json() : null;
@@ -218,7 +221,7 @@ function TryOnContent({ item }: { item: Service }) {
       <div ref={statusRef} className={resultUrl ? 'try-on-status ready' : 'try-on-status'} role="status" aria-atomic="true">
         {resultUrl ? (
           <><CircleCheck size={18} aria-hidden="true" /> Sua simulação está pronta!</>
-        ) : availability === 'checking' ? 'Verificando disponibilidade…' : busy ? 'Gerando a simulação…' : null}
+        ) : busy ? 'Gerando a simulação…' : null}
       </div>
       {displayUrl && (
         <figure className="try-on-preview">
