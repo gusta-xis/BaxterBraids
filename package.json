@@ -15,6 +15,8 @@
     "deploy:provador": "node --experimental-strip-types scripts/prepare-provador-assets.mjs && npx --yes wrangler@4.168.0 deploy --assets .wrangler/provador-assets"
   },
   "dependencies": {
+    "@fontsource-variable/roboto": "^6.0.1",
+    "@fontsource/poppins": "^6.0.0",
     "@neondatabase/serverless": "^1.2.2",
     "@vitejs/plugin-react": "latest",
     "framer-motion": "latest",

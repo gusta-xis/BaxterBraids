@@ -11,7 +11,7 @@ export default async function health(req, res) {
     const sql = neon(process.env.DATABASE_URL, {
       fetchOptions: { signal: AbortSignal.timeout(8000) },
     });
-    const rows = await sql`SELECT id FROM public.services LIMIT 1`;
+    const [rows] = await sql.transaction([sql`SELECT id FROM public.services LIMIT 1`], { readOnly: true });
     if (rows.length === 1) {
       res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=60');
       return res.status(200).json({ ok: true });

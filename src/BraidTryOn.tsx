@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import { CircleCheck, ImagePlus, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Service } from './data';
-import { MAX_SELFIE_BYTES, MAX_SELFIE_SIDE, TRY_ON_PATH } from './tryOnCatalog';
+import { MAX_SELFIE_BYTES, MAX_SELFIE_SIDE, TRY_ON_CONSENT, TRY_ON_PATH } from './tryOnCatalog';
 import './braidTryOn.css';
 
 const MAX_UPLOAD_SIZE = 15 * 1024 * 1024;
@@ -20,15 +20,20 @@ const messages: Readonly<Partial<Record<string, string>>> = {
 class PreviewError extends Error {}
 
 function useObjectUrl(blob: Blob | undefined) {
-  const [url, setUrl] = useState<string>();
+  const [preview, setPreview] = useState<{ source: Blob; url: string }>();
 
   useEffect(() => {
-    const next = blob && URL.createObjectURL(blob);
-    setUrl(next);
-    return () => { if (next) URL.revokeObjectURL(next); };
+    if (!blob) {
+      setPreview(undefined);
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    setPreview({ source: blob, url });
+    return () => URL.revokeObjectURL(url);
   }, [blob]);
 
-  return url;
+  // Não exibir a imagem anterior enquanto o efeito troca ou revoga a URL.
+  return preview && preview.source === blob ? preview.url : undefined;
 }
 
 async function prepareSelfie(url: string) {
@@ -65,6 +70,7 @@ async function prepareSelfie(url: string) {
 function TryOnContent({ item }: { item: Service }) {
   const [availability, setAvailability] = useState<'checking' | 'available' | 'unavailable'>('checking');
   const [selfie, setSelfie] = useState<File>();
+  const [consented, setConsented] = useState(false);
   const [result, setResult] = useState<Blob>();
   const [showOriginal, setShowOriginal] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -89,7 +95,7 @@ function TryOnContent({ item }: { item: Service }) {
 
     void (async () => {
       try {
-        const response = await fetch(API_ENDPOINT, { signal: controller.signal, cache: 'no-store' });
+        const response = await fetch(API_ENDPOINT, { signal: controller.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
         const status = response.ok ? await response.json() : null;
         if (!controller.signal.aborted) {
           setAvailability(status?.service === 'baxter-braids-provador' && status.available === true ? 'available' : 'unavailable');
@@ -107,15 +113,22 @@ function TryOnContent({ item }: { item: Service }) {
     };
   }, []);
 
-  function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = '';
-    if (!file) return;
-
+  function removePhoto() {
+    pending.current?.abort();
+    pending.current = null;
+    setBusy(false);
+    setConsented(false);
     setSelfie(undefined);
     setResult(undefined);
     setShowOriginal(false);
     setError('');
+  }
+
+  function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    removePhoto();
     if (!IMAGE_TYPES.includes(file.type) || file.size > MAX_UPLOAD_SIZE) {
       setError('Escolha uma foto JPG, PNG ou WebP de até 15 MB.');
       return;
@@ -124,7 +137,7 @@ function TryOnContent({ item }: { item: Service }) {
   }
 
   async function generate() {
-    if (availability !== 'available' || !selfieUrl || pending.current) return;
+    if (!consented || availability !== 'available' || !selfieUrl || pending.current) return;
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
@@ -138,10 +151,16 @@ function TryOnContent({ item }: { item: Service }) {
 
     try {
       const photo = await prepareSelfie(selfieUrl);
+      controller.signal.throwIfAborted();
       const endpoint = new URL(API_ENDPOINT, window.location.origin);
       endpoint.searchParams.set('style', item.id);
+      endpoint.searchParams.set('consent', TRY_ON_CONSENT);
       const response = await fetch(endpoint, {
         method: 'POST',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        redirect: 'error',
+        cache: 'no-store',
         headers: { 'Content-Type': 'image/jpeg' },
         body: photo,
         signal: controller.signal,
@@ -156,9 +175,12 @@ function TryOnContent({ item }: { item: Service }) {
       if (!IMAGE_TYPES.includes(response.headers.get('Content-Type') ?? '')) {
         throw new PreviewError('O provador está indisponível agora.');
       }
-      setResult(await response.blob());
+      const image = await response.blob();
+      controller.signal.throwIfAborted();
+      setResult(image);
       setShowOriginal(false);
     } catch (problem) {
+      if (pending.current !== controller) return;
       if (timedOut) {
         setError('A simulação demorou mais do que o esperado. Tente novamente em instantes.');
       } else if (!controller.signal.aborted) {
@@ -166,8 +188,10 @@ function TryOnContent({ item }: { item: Service }) {
       }
     } finally {
       window.clearTimeout(timer);
-      pending.current = null;
-      if (!controller.signal.aborted || timedOut) setBusy(false);
+      if (pending.current === controller) {
+        pending.current = null;
+        setBusy(false);
+      }
     }
   }
 
@@ -179,7 +203,8 @@ function TryOnContent({ item }: { item: Service }) {
       <p className="try-on-style">{item.name}</p>
       {availability === 'available' && (
         <>
-          <p>Escolha uma selfie com a cabeça e os ombros no quadro. Ao gerar a simulação, a foto será enviada à Cloudflare para processamento.</p>
+          <p>Use uma selfie sua, sem outras pessoas, com a cabeça e os ombros no quadro. Se for menor de idade, peça orientação ao seu responsável. A prévia fica neste aparelho.</p>
+          <p className="try-on-privacy">Ao gerar, a Cloudflare Workers AI recebe uma cópia reduzida e a referência do estilo. O site não guarda as imagens no banco. <Link to="/privacidade#provador" target="_blank" rel="noreferrer">Como tratamos sua foto</Link></p>
           <label className="button outline try-on-upload" aria-disabled={busy}>
             <ImagePlus size={18} aria-hidden="true" />
             {selfie ? 'Trocar foto' : 'Escolher selfie'}
@@ -202,9 +227,16 @@ function TryOnContent({ item }: { item: Service }) {
         </figure>
       )}
       {selfieUrl && !result && (
-        <button className="button full" type="button" disabled={busy} onClick={generate}>
-          <Sparkles size={18} aria-hidden="true" /> {busy ? 'Gerando simulação…' : 'Gerar simulação grátis'}
-        </button>
+        <>
+          <label className="try-on-consent">
+            <input type="checkbox" checked={consented} disabled={busy}
+              onChange={event => setConsented(event.target.checked)} />
+            Autorizo o envio desta foto à Cloudflare para gerar minha simulação de tranças por IA.
+          </label>
+          <button className="button full" type="button" disabled={busy || !consented} onClick={generate}>
+            <Sparkles size={18} aria-hidden="true" /> {busy ? 'Gerando simulação…' : 'Gerar simulação grátis'}
+          </button>
+        </>
       )}
       {error && <p className="try-on-error" role="alert">{error}</p>}
       {resultUrl && (
@@ -212,6 +244,12 @@ function TryOnContent({ item }: { item: Service }) {
           Ver foto original
         </button>
       )}
+      {selfie && <>
+        <button type="button" className="try-on-clear" onClick={removePhoto}>
+          {busy ? 'Parar e remover foto' : 'Remover foto e retirar autorização'}
+        </button>
+        <p className="try-on-privacy">Remover a foto ou fechar apaga a prévia e a autorização deste provador. Um envio já iniciado pode ser processado.</p>
+      </>}
       <Link className={`button full ${result ? '' : 'outline'}`} to={`/agendar/${item.id}`}>Agendar este modelo</Link>
     </div>
   );
@@ -221,6 +259,11 @@ export function BraidTryOn({ item }: { item: Service }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const close = () => dialogRef.current?.close();
+    window.addEventListener('pagehide', close);
+    return () => window.removeEventListener('pagehide', close);
+  }, []);
   if (!tryOnEnabled) return null;
 
   return (
@@ -234,7 +277,7 @@ export function BraidTryOn({ item }: { item: Service }) {
       <dialog className="try-on-dialog" ref={dialogRef} aria-labelledby={titleId} onClose={() => setOpen(false)}>
         <div className="try-on-heading">
           <h2 id={titleId}>Provador de tranças</h2>
-          <button className="round" type="button" aria-label="Fechar provador" onClick={() => dialogRef.current?.close()}>
+          <button className="round" type="button" aria-label="Fechar provador" onClick={() => { setOpen(false); dialogRef.current?.close(); }}>
             <X size={20} aria-hidden="true" />
           </button>
         </div>

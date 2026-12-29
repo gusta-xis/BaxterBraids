@@ -1,5 +1,5 @@
 import { services } from '../src/data';
-import { getTryOnReference, MAX_SELFIE_BYTES, MAX_SELFIE_SIDE, TRY_ON_PATH } from '../src/tryOnCatalog';
+import { getTryOnReference, MAX_SELFIE_BYTES, MAX_SELFIE_SIDE, TRY_ON_CONSENT, TRY_ON_PATH } from '../src/tryOnCatalog';
 
 const MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
 const MAX_ENCODED_RESULT = 3 * 1024 * 1024;
@@ -93,6 +93,8 @@ function providerFailure(error: unknown) {
 }
 
 async function tryOn(request: Request, url: URL, env: Env) {
+  // Sinal da versão do aviso aceita pelo cliente. Não autentica a pessoa.
+  if (url.searchParams.get('consent') !== TRY_ON_CONSENT) return fail(400, 'consent_required');
   const styleId = url.searchParams.get('style');
   const style = services.find(service => service.id === styleId);
   if (!style) return fail(400, 'invalid_style');
