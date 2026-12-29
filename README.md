@@ -81,6 +81,26 @@ Mulheres e homens interessados em tranças e estética capilar que buscam:
 
 ---
 
+## Painel administrativo em demonstração
+
+Use Node 24 e execute `npm ci` e `npm run demo`. Abra [o login local](http://127.0.0.1:5174/admin/login) e use o e-mail e a senha aleatória impressos no terminal. O servidor vincula apenas 127.0.0.1 e recusa NODE_ENV=production ou DATABASE_URL no processo. Não exponha a porta por túnel. Use exclusivamente dados fictícios. Pare com Ctrl+C. Reiniciar limpa as fotos, conversas, pedidos, credenciais e edições.
+
+O [site na mesma porta](http://127.0.0.1:5174/) recebe alterações do catálogo ao navegar ou recuperar o foco. Para testar, faça um pedido em /agendar/estilo-1 com data futura em dia útil, por exemplo às 10h. Confira a solicitação pendente no mês correspondente. O link do WhatsApp é opcional e não confirma a reserva. Use o balão do site para conversar e uma janela anônima para testar uma segunda cliente. A conversa depende do cookie desse navegador. O painel consulta atualizações a cada 20 segundos.
+
+No painel, clique na etiqueta de status para ativar ou desativar um modelo. A estrela de destaque é controlada pela opção Destaque ao editar. No calendário, clique novamente no dia para limpar a seleção. O botão + abre o agendamento manual. Fotos de até 5 MB são convertidas em JPEG pelo servidor. O provador só é oferecido para fotos originais com referência conhecida. A geração remota requer a configuração do Worker.
+
+### Testes
+
+- `npm test` valida o schema PostgreSQL em memória.
+- Para testar a demonstração, abra um terminal separado com a variável temporária DEMO_PASSWORD igual à senha exibida na inicialização. Execute `node tests/integration.mjs` e `node tests/panel.mjs`. Este último usa Microsoft Edge em modo headless. Os testes alteram o estado temporário, portanto reinicie a demonstração antes de repeti-los. As capturas ficam em node_modules.
+- `npm run build` valida os tipos e gera o frontend sem o servidor de demonstração.
+
+### Integração definitiva pendente
+
+O cliente em src/admin/ui.tsx usa JSON em /api/panel, na mesma origem, com sessão HttpOnly. A referência de desenvolvimento está em server/demo.mjs. Não publique esse servidor. O contrato de leitura está no tipo State. A API definitiva deve implementar login, logout, recuperação, troca de senha e autorização por profiles.role no servidor, com PostgreSQL, armazenamento de fotos, histórico e validações independentes do cliente. Use server/db.mjs e o guia Neon. O POST photo usa bytes JPG/PNG. GET catalog e POST book, view e chat são públicos. O histórico de chat deve sempre depender de uma sessão da cliente. Proteja as demais operações e retorne 401 se a sessão expirar.
+
+Não habilite VITE_PANEL_ENABLED=true até a API definitiva estar disponível. A opção liga o catálogo e os pedidos públicos ao backend. O build normal preserva o site estático. O ambiente de demonstração não envia e-mails, não acessa o Neon nem integra mensagens ao WhatsApp.
+
 ## Deploy na Vercel
 
 Para a camada PostgreSQL em desenvolvimento, consulte [NeonDB, migrations e provisionamento](docs/NEON_DATABASE.md). Use Node 24, `npm ci`, `npm test` e `npm run build`. A publicação estática abaixo cobre somente o frontend.
