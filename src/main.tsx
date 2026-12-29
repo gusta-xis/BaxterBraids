@@ -1,10 +1,17 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useMatch } from "react-router-dom";
 import App from "./App";
 import "./styles.css";
 
-import { Route, Routes } from "react-router-dom";
+function PageTitle() {
+  const admin = Boolean(useMatch("/admin/*"));
+  React.useEffect(() => {
+    document.title = admin ? "Baxter Braids | Administração" : "Baxter Braids";
+  }, [admin]);
+  return null;
+}
+
 const Admin = React.lazy(() => import("./admin/Admin"));
 // O Vite na porta 5173 só serve a interface pública. A sessão da
 // demonstração e a API usam a mesma origem em 127.0.0.1:5174.
@@ -22,6 +29,7 @@ if (localDemo) {
 } else ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
+      <PageTitle />
       <React.Suspense fallback="Carregando…">
         <Routes>
           <Route path="/admin/*" element={<Admin />} />
