@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "demo": "node server/demo.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "build:provador": "tsc -b && vite build --mode provador && node --experimental-strip-types scripts/prepare-provador-assets.mjs --site",
