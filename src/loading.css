@@ -1,0 +1,115 @@
+.bb-wait {
+  display: grid;
+  gap: 18px;
+  visibility: hidden;
+  animation: bb-show 0s 350ms forwards;
+  pointer-events: none;
+}
+@keyframes bb-show {
+  to {
+    visibility: visible;
+  }
+}
+.bb-wait i {
+  display: block;
+  background: #1b1b1b;
+  border-radius: 18px;
+}
+.wait-panel {
+  margin: 5vh 4vw 0;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 54px 104px;
+}
+.wait-panel i:first-child {
+  grid-column: 1/-1;
+}
+.wait-login {
+  margin: 15vh auto 0;
+  width: min(380px, 85%);
+  grid-template-rows: 140px repeat(3, 50px);
+}
+.wait-cards {
+  grid-column: 1/-1;
+  grid-template-columns: repeat(4, 1fr);
+  min-height: 330px;
+}
+.wait-detail {
+  width: min(1150px, 90%);
+  margin: 145px auto 0;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 70px 110px 180px;
+}
+.wait-detail i:first-child {
+  grid-row: span 3;
+}
+.bb-retry {
+  position: fixed;
+  z-index: 120;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #252525;
+  color: white;
+  border: 1px solid #ac7373;
+  border-radius: 14px;
+  width: max-content;
+  max-width: calc(100% - 36px);
+  font:
+    16px/1.4 Arial,
+    sans-serif;
+}
+.bb-retry button {
+  color: white;
+  background: #486523;
+  cursor: pointer;
+  font: inherit;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 22px;
+}
+.bb-retry button:focus-visible {
+  outline: 2px solid white;
+}
+.bb-cached {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  max-width: calc(100vw - 100px);
+  z-index: 24;
+  color: #eee;
+  background: #262626;
+  border-radius: 14px;
+  padding: 10px 16px;
+  font-size: 14px;
+}
+.catalog-meta {
+  min-height: 16px;
+}
+.bb-cached {
+  visibility: hidden;
+  animation: bb-show 0s 350ms forwards;
+}
+.liveForm button:disabled,
+.confirmation button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+@media (max-width: 1000px) {
+  .wait-cards {
+    grid-template-columns: repeat(2, 1fr);
+    min-height: 550px;
+  }
+  .wait-detail {
+    grid-template-columns: 1fr;
+    grid-template-rows: 40vh 44px 90px 100px;
+  }
+  .wait-detail i:first-child {
+    grid-row: auto;
+  }
+}

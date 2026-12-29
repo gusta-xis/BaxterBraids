@@ -7,6 +7,8 @@ dist/
 *.tsbuildinfo
 .vercel/
 .wrangler/
+BaxterBraids-NeonDB.zip
+BaxterBraids-Revisao-UI.html
 
 # Local environment files
 .env
