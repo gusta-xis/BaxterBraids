@@ -203,15 +203,23 @@ function Confirmation({ state }: { state: RequestDetails | null }) {
   </main>;
 }
 function Footer() {
-  return <footer id="contato">
-    <div><Brand /><p>Atendimento, reservas e privacidade</p></div>
-    <div className="social">
-      <a href={instagram} target="_blank" rel="noreferrer"><img src="/assets/instagram.svg" alt=""/> Instagram</a>
-      {whatsappNumber && <a href={whatsapp} rel="noreferrer"><img src="/assets/whatsapp.svg" alt=""/> WhatsApp</a>}
+  return <footer id="contato" className="site-footer">
+    <img className="footer-signature" src="/assets/baxter-signature.svg" alt="Baxter Braids"/>
+    <div className="footer-actions">
+      {whatsappNumber && <a className="footer-whatsapp" href={whatsapp} rel="noreferrer">
+        <img src="/assets/whatsapp.svg" alt=""/> Falar no WhatsApp
+      </a>}
+      <a className="footer-instagram" href={instagram} target="_blank" rel="noreferrer">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <rect x="2" y="2" width="20" height="20" rx="6"/>
+          <circle cx="12" cy="12" r="4.5"/>
+          <circle cx="18" cy="6" r="1.25" fill="currentColor" stroke="none"/>
+        </svg>
+        Instagram <ArrowUpRight aria-hidden="true" strokeWidth={1.6}/>
+      </a>
     </div>
     <LegalLinks />
-    <div className="footer-signature" aria-hidden="true"><img src="/assets/baxter-signature.svg" alt=""/></div>
-    <small>© 2026 Baxter Braids. Todos os direitos reservados.</small>
+    <small>© 2026 Baxter Braids</small>
   </footer>;
 }
 function ScrollToTop(){const {pathname,hash}=useLocation(); useEffect(()=>{if(hash){requestAnimationFrame(()=>document.getElementById(hash.slice(1))?.scrollIntoView())}else{window.scrollTo({top:0,left:0,behavior:'instant'})}},[pathname,hash]); return null}
