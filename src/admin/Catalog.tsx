@@ -9,7 +9,8 @@ import {
   Pencil,
   Plus,
   Star,
-  Trash2,
+  Archive,
+  Save,
   Brush,
   SlidersHorizontal,
 } from "lucide-react";
@@ -66,9 +67,12 @@ function Editor({ item, done }: { item?: Model; done: () => void }) {
               duration:
                 minutes === item?.minutes
                   ? item.duration
-                  : Math.floor(minutes / 60) +
-                    "h" +
-                    (minutes % 60 ? (minutes % 60) + "min" : ""),
+                  : [
+                      minutes >= 60 ? Math.floor(minutes / 60) + "h" : "",
+                      minutes % 60 ? (minutes % 60) + "min" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" e "),
               active: !!b.active,
               featured: !!b.featured,
               care: item?.care || "",
@@ -119,7 +123,11 @@ function Editor({ item, done }: { item?: Model; done: () => void }) {
             Remover foto
           </button>
         )}
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p className="formError" role="alert">
+            {error}
+          </p>
+        )}
       </div>
       <div className="pairs">
         <label>
@@ -136,7 +144,7 @@ function Editor({ item, done }: { item?: Model; done: () => void }) {
           Subtítulo
           <input
             name="subtitle"
-            placeholder="Ex.: Tranças com acabamento impecável"
+            placeholder="Ex.: Acabamento leve"
             defaultValue={item?.subtitle}
           />
         </label>
@@ -182,15 +190,21 @@ function Editor({ item, done }: { item?: Model; done: () => void }) {
           Sobre o Modelo
           <textarea
             name="description"
-            placeholder="Conte um pouco sobre este modelo..."
+            placeholder="Descreva o estilo e o acabamento"
             defaultValue={item?.description}
           />
         </label>
       </div>
       <div className="formFoot">
         <button className="primary" disabled={pending || busy}>
-          <Plus />
-          {item ? "Salvar alterações" : "Cadastrar Trança"}
+          {item ? <Save /> : <Plus />}
+          {pending
+            ? "Enviando…"
+            : busy
+              ? "Salvando…"
+              : item
+                ? "Salvar alterações"
+                : "Cadastrar Trança"}
         </button>
         <select
           name="category"
@@ -230,7 +244,7 @@ export default function Catalog({
   q: string;
   search: (v: string) => void;
 }) {
-  const { data: d, run } = usePanel(),
+  const { data: d, run, ask } = usePanel(),
     [status, filter] = useState("Todos"),
     [cat, category] = useState(""),
     [edit, set] = useState<Model | null | undefined>();
@@ -254,7 +268,8 @@ export default function Catalog({
         <option>Inativo</option>
       </select>
       <label className="category" title={cat || "Categoria"}>
-        <SlidersHorizontal color={cat ? "#a3cb66" : "white"} />
+        <SlidersHorizontal />
+        {cat && <span>{cat}</span>}
         <select
           aria-label="Filtrar categoria"
           value={cat}
@@ -271,9 +286,20 @@ export default function Catalog({
   const badge = (s: Model) => (
     <button
       title={s.active ? "Desativar" : "Ativar"}
+      aria-label={
+        (s.active ? "Ativo. Desativar " : "Inativo. Ativar ") + s.name
+      }
       className={"badge " + (!s.active ? "off" : "")}
-      onClick={() => {
-        if (!s.active || confirm("Desativar " + s.name + "?"))
+      onClick={async () => {
+        if (
+          !s.active ||
+          (await ask(
+            "Desativar trança?",
+            s.name +
+              " sairá do catálogo. Os agendamentos existentes serão mantidos.",
+            "Desativar",
+          ))
+        )
           void run("toggle", { id: s.id }, "Status atualizado.");
       }}
     >
@@ -281,7 +307,7 @@ export default function Catalog({
     </button>
   );
   const actions = (s: Model) => (
-    <div className="line">
+    <div className="line" role="group" aria-label={"Ações de " + s.name}>
       <Icon label="Editar" icon={Pencil} click={() => set(s)} />
       <Icon
         label="Duplicar"
@@ -291,9 +317,16 @@ export default function Catalog({
       <Icon
         red
         label="Arquivar"
-        icon={Trash2}
-        click={() => {
-          if (confirm("Arquivar " + s.name + "?"))
+        icon={Archive}
+        click={async () => {
+          if (
+            await ask(
+              "Arquivar trança?",
+              s.name +
+                " deixará de aparecer neste painel e no catálogo público. O histórico de atendimentos será mantido.",
+              "Arquivar",
+            )
+          )
             void run("archive", { id: s.id }, "Modelo arquivado.");
         }}
       />
@@ -345,8 +378,8 @@ export default function Catalog({
           [Star, "Avaliações", d.rating],
         ]}
       />
-      {dashboard && !q && (
-        <section className="surface register">
+      {dashboard && (
+        <section className="surface register" hidden={!!q}>
           <h2>
             <Plus /> Cadastrar Trança
           </h2>
@@ -366,7 +399,7 @@ export default function Catalog({
             {tools}
           </div>
           <div className="scroll">
-            <table>
+            <table className="modelTable" aria-label="Minhas tranças">
               <thead>
                 <tr>
                   {[
@@ -378,7 +411,9 @@ export default function Catalog({
                     "Status",
                     "Ações",
                   ].map((h) => (
-                    <th key={h}>{h}</th>
+                    <th scope="col" key={h}>
+                      {h}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -389,9 +424,11 @@ export default function Catalog({
                       <img src={s.image} alt="" />
                     </td>
                     <td>{s.name}</td>
-                    <td>{money(s.price)}</td>
-                    <td>{s.minutes ? s.duration : "Revisar"}</td>
-                    <td>{s.maintenance}</td>
+                    <td data-label="Preço">{money(s.price)}</td>
+                    <td data-label="Duração">
+                      {s.minutes ? s.duration : "Revisar"}
+                    </td>
+                    <td data-label="Manutenção">{s.maintenance || "—"}</td>
                     <td>{badge(s)}</td>
                     <td>{actions(s)}</td>
                   </tr>

@@ -11,7 +11,7 @@ import {
   OctagonX,
   Pencil,
   Plus,
-  Trash2,
+  CalendarX2,
 } from "lucide-react";
 import {
   br,
@@ -28,7 +28,7 @@ import {
 } from "./ui";
 const statuses = ["Confirmado", "Pendente", "Cancelado", "Concluído"];
 export default function Agenda() {
-  const { data, run, busy } = usePanel(),
+  const { data, run, busy, ask } = usePanel(),
     [month, set] = useState(today().slice(0, 7)),
     [day, pick] = useState(""),
     [all, period] = useState(false),
@@ -80,7 +80,14 @@ export default function Agenda() {
         sub="Gerencie seus agendamentos e acompanhe sua agenda."
       >
         <div className="line">
-          <Icon icon={Plus} label="Novo agendamento" click={() => open(null)} />
+          <button
+            className="primary newBooking"
+            aria-label="Novo agendamento"
+            onClick={() => open(null)}
+          >
+            <Plus />
+            Agendar
+          </button>
           <select
             aria-label="Período"
             value={all ? "all" : "month"}
@@ -149,6 +156,8 @@ export default function Agenda() {
                     gridColumnStart: i === 0 ? start.getDay() + 1 : undefined,
                   }}
                   aria-label={br(d) + (has ? " com agendamento" : "")}
+                  aria-pressed={day === d}
+                  aria-current={d === today() ? "date" : undefined}
                   className={(has ? "has " : "") + (d === day ? "picked" : "")}
                   onClick={() => pick(day === d ? "" : d)}
                 >
@@ -162,6 +171,11 @@ export default function Agenda() {
           <h3>
             <Clock />
             {day ? br(day) : "Próximos Agendamentos"}
+            {day && (
+              <button className="resetDay" onClick={() => pick("")}>
+                Ver todos
+              </button>
+            )}
           </h3>
           {next.slice(0, 3).map((b) => (
             <button
@@ -173,7 +187,7 @@ export default function Agenda() {
               <span>
                 <b>{b.name}</b>
                 <br />
-                {br(b.day)} • {b.time}
+                <CalendarDays size={18} /> {br(b.day)} • {b.time}
                 <br />
                 {b.model.name}
               </span>
@@ -206,12 +220,14 @@ export default function Agenda() {
           </div>
         </div>
         <div className="scroll">
-          <table>
+          <table className="bookingTable" aria-label="Agendamentos">
             <thead>
               <tr>
                 {["Cliente", "Serviço", "Data e Hora", "Status", "Ações"].map(
                   (x) => (
-                    <th key={x}>{x}</th>
+                    <th scope="col" key={x}>
+                      {x}
+                    </th>
                   ),
                 )}
               </tr>
@@ -225,8 +241,8 @@ export default function Agenda() {
                       {b.name}
                     </div>
                   </td>
-                  <td>{b.model.name}</td>
-                  <td>
+                  <td data-label="Serviço">{b.model.name}</td>
+                  <td data-label="Data e hora">
                     {br(b.day)} • {b.time}
                   </td>
                   <td>{badge(b)}</td>
@@ -245,10 +261,21 @@ export default function Agenda() {
                       {b.status !== "Cancelado" && (
                         <Icon
                           red
-                          icon={Trash2}
+                          icon={CalendarX2}
                           label="Cancelar"
-                          click={() => {
-                            if (confirm("Cancelar o agendamento?"))
+                          click={async () => {
+                            if (
+                              await ask(
+                                "Cancelar agendamento?",
+                                b.name +
+                                  " • " +
+                                  br(b.day) +
+                                  " às " +
+                                  b.time +
+                                  ". O horário ficará livre para outra reserva.",
+                                "Cancelar agendamento",
+                              )
+                            )
                               void run(
                                 "booking",
                                 { ...b, status: "Cancelado" },
@@ -274,9 +301,11 @@ export default function Agenda() {
           close={() => select(undefined)}
         >
           {view && item ? (
-            <div className="stack">
+            <div className="stack bookingDetail">
+              <img src={item.model.image} alt={item.model.name} />
               <h3>
-                {item.name} • {item.phone}
+                {item.name}
+                {item.phone && " • " + item.phone}
               </h3>
               <p>
                 {item.model.name} • {br(item.day)} às {item.time}
@@ -296,7 +325,17 @@ export default function Agenda() {
                 const b = fields(e.currentTarget);
                 if (
                   b.status === "Cancelado" &&
-                  !confirm("Cancelar agendamento?")
+                  item?.status !== "Cancelado" &&
+                  !(await ask(
+                    "Cancelar agendamento?",
+                    b.name +
+                      " • " +
+                      br(b.day) +
+                      " às " +
+                      b.time +
+                      ". O horário ficará livre para outra reserva.",
+                    "Cancelar agendamento",
+                  ))
                 )
                   return;
                 if (

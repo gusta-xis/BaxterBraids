@@ -1,6 +1,20 @@
-import { useState } from "react";
-import { Archive, ArchiveRestore, Send, MessagesSquare } from "lucide-react";
-import { Heading, Query, Icon, usePanel, fields, upload, err } from "./ui";
+import { useEffect, useRef, useState } from "react";
+import {
+  Archive,
+  ArchiveRestore,
+  Send,
+  MessagesSquare,
+  ArrowLeft,
+  UserRound,
+  Store,
+  Bell,
+  ShieldCheck,
+  ImagePlus,
+  X,
+  CheckCheck,
+  Check,
+} from "lucide-react";
+import { Heading, Query, Icon, usePanel, fields, upload, err, br } from "./ui";
 const time = (n: number) =>
   new Date(n).toLocaleTimeString("pt-BR", {
     timeZone: "America/Sao_Paulo",
@@ -8,11 +22,20 @@ const time = (n: number) =>
     minute: "2-digit",
   });
 export function Messages() {
-  const { data, run, busy } = usePanel(),
+  const { data, run, busy, ask } = usePanel(),
     [id, set] = useState(""),
     [q, search] = useState(""),
     [filter, choose] = useState("");
   const current = data.chats.find((c) => c.id === id);
+  const history = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (history.current)
+      history.current.scrollTop = history.current.scrollHeight;
+  }, [id, current?.messages.length]);
+  useEffect(() => {
+    if (id && matchMedia("(max-width:940px)").matches) back.current?.focus();
+  }, [id]);
   const list = data.chats
     .filter(
       (c) =>
@@ -29,7 +52,7 @@ export function Messages() {
       >
         <span className="online">Online</span>
       </Heading>
-      <div className="chats">
+      <div className={"chats " + (current ? "reading" : "")}>
         <section className="surface">
           <div className="line">
             <Query value={q} set={search} label="Buscar" />
@@ -51,6 +74,7 @@ export function Messages() {
               <button
                 key={c.id}
                 className={"contact " + (c.id === id ? "picked" : "")}
+                aria-pressed={c.id === id}
                 onClick={() => {
                   set(c.id);
                   void run("read", { id: c.id });
@@ -59,7 +83,7 @@ export function Messages() {
                 <div className="flex">
                   <b>{c.name}</b>
                   {c.messages.some((m) => !m.mine && !m.seen) && (
-                    <i aria-label="Não lida" />
+                    <i role="img" aria-label="Não lida" />
                   )}
                   <small>{time(last.at)}</small>
                 </div>
@@ -72,25 +96,55 @@ export function Messages() {
         {current ? (
           <section className="surface conversation">
             <div className="flex">
+              <button
+                className="backChat"
+                ref={back}
+                aria-label="Voltar às conversas"
+                onClick={() => set("")}
+              >
+                <ArrowLeft />
+              </button>
               <h3>{current.name}</h3>
               <Icon
                 icon={current.archived ? ArchiveRestore : Archive}
                 label={current.archived ? "Restaurar" : "Arquivar"}
                 click={async () => {
                   if (
-                    (current.archived || confirm("Arquivar conversa?")) &&
+                    (current.archived ||
+                      (await ask(
+                        "Arquivar conversa?",
+                        "Você poderá consultar o histórico de " +
+                          current.name +
+                          " no filtro Arquivadas.",
+                        "Arquivar",
+                      ))) &&
                     (await run("hide", { id }))
                   )
                     set("");
                 }}
               />
             </div>
-            <div className="history">
+            <div
+              className="history"
+              role="log"
+              ref={history}
+              aria-label="Histórico da conversa"
+            >
               {current.messages.map((m, i) => (
                 <p className={m.mine ? "mine" : ""} key={i}>
                   {m.text}
                   <small>
-                    {time(m.at)} • {m.seen ? "Lida" : "Enviada"}
+                    {time(m.at)}{" "}
+                    {m.mine && (
+                      <>
+                        {m.seen ? (
+                          <CheckCheck size={16} />
+                        ) : (
+                          <Check size={16} />
+                        )}
+                        {m.seen ? "Lida" : "Enviada"}
+                      </>
+                    )}
                   </small>
                 </p>
               ))}
@@ -127,10 +181,17 @@ export function Messages() {
   );
 }
 export function Preferences() {
-  const { data, run, busy } = usePanel(),
+  const { data, run, busy, warn } = usePanel(),
     p = data.profile,
     [photo, set] = useState(p.photo),
     [waiting, wait] = useState(false);
+  const [blocked, block] = useState(() =>
+    p.blocked
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean),
+  );
+  const [date, pickDate] = useState("");
   function field(
     k: keyof typeof p,
     title: string,
@@ -166,6 +227,7 @@ export function Preferences() {
             {
               ...fields(f),
               photo,
+              blocked: blocked.join(","),
               days: d.getAll("days").map(Number),
               alerts: d.getAll("alerts"),
             },
@@ -174,11 +236,18 @@ export function Preferences() {
         }}
       >
         <section className="surface stack">
-          <h3>Perfil</h3>
+          <h3>
+            <UserRound /> Perfil
+          </h3>
           <div className="line">
-            {photo && <img src={photo} alt="Perfil" />}
-            <label>
-              Foto de perfil
+            {photo ? (
+              <img src={photo} alt="Perfil" />
+            ) : (
+              <span className="avatar">{p.name.slice(0, 1)}</span>
+            )}
+            <label className="profileUpload secondary">
+              <ImagePlus />
+              {waiting ? "Enviando…" : "Foto de perfil"}
               <input
                 type="file"
                 accept="image/png,image/jpeg"
@@ -189,7 +258,7 @@ export function Preferences() {
                     try {
                       set(await upload(f));
                     } catch (e) {
-                      alert(err(e));
+                      warn(err(e));
                     } finally {
                       wait(false);
                     }
@@ -205,7 +274,9 @@ export function Preferences() {
           </div>
         </section>
         <section className="surface stack">
-          <h3>Informações do negócio</h3>
+          <h3>
+            <Store /> Informações do negócio
+          </h3>
           <div className="pairs">
             {field("business", "Nome comercial", "text", true)}
             {field("whatsapp", "WhatsApp", "tel")}
@@ -215,11 +286,8 @@ export function Preferences() {
             {field("close", "Fechamento", "time", true)}
             {field("pause", "Início do intervalo", "time")}
             {field("resume", "Fim do intervalo", "time")}
-            {field(
-              "blocked",
-              "Datas bloqueadas (AAAA-MM-DD, separadas por vírgula)",
-            )}
           </div>
+          <b>Dias de atendimento</b>
           <div className="line checks">
             {"Dom Seg Ter Qua Qui Sex Sáb".split(" ").map((d, i) => (
               <label key={i}>
@@ -233,9 +301,44 @@ export function Preferences() {
               </label>
             ))}
           </div>
+          <div className="checks line">
+            <label>
+              Bloquear data
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => pickDate(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="secondary"
+              disabled={!date || blocked.includes(date)}
+              onClick={() => {
+                block([...blocked, date].sort());
+                pickDate("");
+              }}
+            >
+              Adicionar data
+            </button>
+            {blocked.map((d) => (
+              <button
+                type="button"
+                className="secondary"
+                key={d}
+                aria-label={"Desbloquear " + br(d)}
+                onClick={() => block(blocked.filter((v) => v !== d))}
+              >
+                {br(d)}
+                <X size={18} />
+              </button>
+            ))}
+          </div>
         </section>
         <section className="surface stack">
-          <h3>Notificações</h3>
+          <h3>
+            <Bell /> Notificações
+          </h3>
           <div className="line checks">
             {["Reservas", "Mensagens", "Alterações", "Cancelamentos"].map(
               (a) => (
@@ -257,7 +360,9 @@ export function Preferences() {
         </button>
       </form>
       <section className="surface stack security">
-        <h3>Segurança</h3>
+        <h3>
+          <ShieldCheck /> Segurança
+        </h3>
         <form
           className="pairs"
           onSubmit={(e) => {
@@ -279,8 +384,11 @@ export function Preferences() {
           </label>
           <button className="primary">Alterar senha</button>
         </form>
-        <button onClick={() => run("logout", {})}>Encerrar sessão</button>
+        <button className="secondary" onClick={() => run("logout", {})}>
+          Encerrar sessão
+        </button>
         <h3>Atividades recentes</h3>
+        {!data.audit.length && <small>Nenhuma atividade registrada.</small>}
         {data.audit.slice(0, 10).map((x, i) => (
           <small key={i}>{x}</small>
         ))}

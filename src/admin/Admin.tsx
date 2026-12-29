@@ -19,8 +19,23 @@ import {
   Settings,
   LogOut,
   X,
+  CircleCheck,
+  CircleAlert,
+  UserRound,
+  ExternalLink,
+  Eye,
+  EyeOff,
 } from "lucide-react";
-import { api, Context, err, fields, Query, type State } from "./ui";
+import {
+  api,
+  Context,
+  err,
+  fields,
+  Query,
+  Modal,
+  Icon,
+  type State,
+} from "./ui";
 import Catalog from "./Catalog";
 import Agenda from "./Agenda";
 import { Messages, Preferences } from "./Other";
@@ -46,6 +61,23 @@ const links = [
   ["/configuracoes", "Configurações", Settings],
 ] as const;
 export default function Admin() {
+  const [visible, reveal] = useState(false);
+  const [question, confirm] = useState<{
+    title: string;
+    description: string;
+    action: string;
+    resolve: (yes: boolean) => void;
+  }>();
+  const ask = (title: string, description: string, action: string) =>
+    new Promise<boolean>((resolve) =>
+      confirm({ title, description, action, resolve }),
+    );
+  function answer(yes: boolean) {
+    question?.resolve(yes);
+    confirm(undefined);
+  }
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const bar = useRef<HTMLElement>(null);
   const [data, set] = useState<State | null>(null),
     [loading, load] = useState(true),
     [error, warn] = useState(""),
@@ -60,6 +92,29 @@ export default function Admin() {
     lock = useRef(false);
   const home = loc.pathname === "/admin" || loc.pathname === "/admin/",
     token = loc.hash.slice(1);
+  useEffect(() => {
+    if (!pop) return;
+    const hide = (event: Event) => {
+      if (!bar.current?.contains(event.target as Node)) show("");
+    };
+    document.addEventListener("pointerdown", hide);
+    document.addEventListener("focusin", hide);
+    return () => {
+      document.removeEventListener("pointerdown", hide);
+      document.removeEventListener("focusin", hide);
+    };
+  }, [pop]);
+  useEffect(() => {
+    if (!menu) return;
+    const wide = matchMedia("(min-width:1081px)");
+    const dismiss = () => open(false);
+    wide.addEventListener("change", dismiss);
+    document.querySelector<HTMLButtonElement>(".bb .closeMenu")?.focus();
+    return () => {
+      wide.removeEventListener("change", dismiss);
+      menuButton.current?.focus();
+    };
+  }, [menu]);
   useEffect(() => {
     open(false);
     show("");
@@ -106,10 +161,12 @@ export default function Admin() {
     lock.current = true;
     wait(true);
     warn("");
+    tell("");
     try {
       const d = await api(action, body);
       if (["logout", "password", "reset", "recover"].includes(action)) {
         set(null);
+        reveal(false);
         reset(false);
         nav("/admin/login", { replace: true });
       } else set(d);
@@ -117,7 +174,6 @@ export default function Admin() {
       return true;
     } catch (e) {
       warn(err(e));
-      if (document.querySelector(".bb dialog[open]")) alert(err(e));
       return false;
     } finally {
       lock.current = false;
@@ -125,18 +181,28 @@ export default function Admin() {
     }
   }
   const feedback = (error || info) && (
-    <button
-      className="toast"
-      role="status"
-      onClick={() => {
-        warn("");
-        tell("");
-      }}
+    <div
+      className={"toast line " + (error ? "failure" : "")}
+      role={error ? "alert" : "status"}
     >
-      {error || info} ×
-    </button>
+      {error ? <CircleAlert /> : <CircleCheck />}
+      <span>{error || info}</span>
+      <Icon
+        icon={X}
+        label="Dispensar aviso"
+        click={() => {
+          warn("");
+          tell("");
+        }}
+      />
+    </div>
   );
-  if (loading) return <div className="bb empty">Carregando painel…</div>;
+  if (loading)
+    return (
+      <div className="bb loading" role="status">
+        Carregando painel…
+      </div>
+    );
   if (!data)
     return (
       <div className="bb login">
@@ -156,13 +222,13 @@ export default function Admin() {
           }}
         >
           <Logo />
-          <h2>
+          <h1>
             {token
               ? "Nova senha"
               : recover
                 ? "Recuperar senha"
                 : "Painel administrativo"}
-          </h2>
+          </h1>
           {demo && <small>Demonstração local • dados fictícios</small>}
           {!token && (
             <label>
@@ -176,19 +242,31 @@ export default function Admin() {
             </label>
           )}
           {!recover && (
-            <label>
-              Senha
+            <div className="password">
+              <label htmlFor="login-password">Senha</label>
               <input
+                id="login-password"
                 required
-                type="password"
+                type={visible ? "text" : "password"}
                 minLength={12}
                 name="password"
                 autoComplete={token ? "new-password" : "current-password"}
               />
-            </label>
+              <Icon
+                icon={visible ? EyeOff : Eye}
+                label={visible ? "Ocultar senha" : "Mostrar senha"}
+                click={() => reveal(!visible)}
+              />
+            </div>
           )}
           <button className="primary" disabled={busy}>
-            {token ? "Salvar senha" : recover ? "Enviar link" : "Entrar"}
+            {busy
+              ? "Aguarde…"
+              : token
+                ? "Salvar senha"
+                : recover
+                  ? "Enviar link"
+                  : "Entrar"}
           </button>
           {demo ? (
             <small>
@@ -213,11 +291,15 @@ export default function Admin() {
   const p = data.profile,
     logout = () => run("logout", {});
   return (
-    <Context.Provider value={{ data, run, busy }}>
+    <Context.Provider value={{ data, run, busy, error, warn, ask }}>
       <div
         className="bb shell"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
+            if (pop)
+              bar.current
+                ?.querySelector<HTMLButtonElement>("button[aria-expanded=true]")
+                ?.focus();
             open(false);
             show("");
           }
@@ -226,11 +308,23 @@ export default function Admin() {
         {menu && (
           <button
             aria-label="Fechar menu"
+            tabIndex={-1}
             className="veil"
             onClick={() => open(false)}
           />
         )}
-        <aside className={menu ? "shown" : ""}>
+        <aside
+          id="navigation"
+          className={menu ? "shown" : ""}
+          aria-label="Navegação administrativa"
+        >
+          <button
+            className="closeMenu"
+            aria-label="Recolher menu"
+            onClick={() => open(false)}
+          >
+            <X />
+          </button>
           <Logo />
           <nav>
             {links.map(([url, label, I]) => (
@@ -252,11 +346,14 @@ export default function Admin() {
             <LogOut /> Sair
           </button>
         </aside>
-        <main>
-          <header className={"bar " + (home ? "home" : "")}>
+        <main inert={menu}>
+          <header ref={bar} className={"bar " + (home ? "home" : "")}>
             <button
               className="hamb"
               aria-label="Menu"
+              ref={menuButton}
+              aria-expanded={menu}
+              aria-controls="navigation"
               onClick={() => open(!menu)}
             >
               {menu ? <X /> : <Menu />}
@@ -266,10 +363,15 @@ export default function Admin() {
                 value={q}
                 set={search}
                 label="Buscar por nome de trança..."
+                compact="Buscar trança"
               />
             )}
             <button
               aria-label="Notificações"
+              aria-expanded={pop === "bell"}
+              aria-description={
+                data.notifications.length + " novas notificações"
+              }
               className="bell"
               onClick={() => show(pop === "bell" ? "" : "bell")}
             >
@@ -279,6 +381,7 @@ export default function Admin() {
             <button
               className="line"
               aria-label="Perfil"
+              aria-expanded={pop === "user"}
               onClick={() => show(pop === "user" ? "" : "user")}
             >
               <span className="avatar">
@@ -299,9 +402,18 @@ export default function Admin() {
                 {pop === "user" ? (
                   <>
                     <b>{p.name}</b>
-                    <Link to="/admin/configuracoes">Configurações</Link>
-                    <Link to="/">Ver site</Link>
-                    <button onClick={logout}>Sair</button>
+                    <Link to="/admin/configuracoes" onClick={() => show("")}>
+                      <UserRound />
+                      Configurações
+                    </Link>
+                    <Link to="/">
+                      <ExternalLink />
+                      Ver site
+                    </Link>
+                    <button onClick={logout}>
+                      <LogOut />
+                      Sair
+                    </button>
                   </>
                 ) : (
                   <>
@@ -309,10 +421,16 @@ export default function Admin() {
                     {data.notifications.length ? (
                       <>
                         {data.notifications.map((x, i) => (
-                          <span key={i}>{x}</span>
+                          <span key={i}>
+                            <Bell />
+                            {x}
+                          </span>
                         ))}
-                        <button onClick={() => run("clear", {})}>
-                          Marcar como lidas
+                        <button
+                          disabled={busy}
+                          onClick={() => run("clear", {})}
+                        >
+                          <CircleCheck /> Marcar como lidas
                         </button>
                       </>
                     ) : (
@@ -335,6 +453,21 @@ export default function Admin() {
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
           {feedback}
+          {question && (
+            <Modal title={question.title} close={() => answer(false)}>
+              <div className="decision stack">
+                <p>{question.description}</p>
+                <div className="line">
+                  <button className="secondary" onClick={() => answer(false)}>
+                    Voltar
+                  </button>
+                  <button className="danger" onClick={() => answer(true)}>
+                    {question.action}
+                  </button>
+                </div>
+              </div>
+            </Modal>
+          )}
         </main>
       </div>
     </Context.Provider>

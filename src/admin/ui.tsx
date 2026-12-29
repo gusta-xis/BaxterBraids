@@ -67,6 +67,9 @@ export const Context = createContext<{
   data: State;
   run: (action: string, body: object, msg?: string) => Promise<boolean>;
   busy: boolean;
+  error: string;
+  warn: (message: string) => void;
+  ask: (title: string, description: string, action: string) => Promise<boolean>;
 }>(null!);
 export const usePanel = () => useContext(Context);
 export async function api(path: string, body?: object) {
@@ -101,11 +104,13 @@ export function Icon({
   icon: I,
   label,
   click,
+  disabled,
   red = false,
 }: {
   icon: LucideIcon;
   label: string;
   click: () => void;
+  disabled?: boolean;
   red?: boolean;
 }) {
   return (
@@ -113,6 +118,7 @@ export function Icon({
       type="button"
       className={"ico " + (red ? "red" : "")}
       title={label}
+      disabled={disabled}
       aria-label={label}
       onClick={click}
     >
@@ -130,16 +136,39 @@ export function Modal({
   title: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const { error, warn } = usePanel();
   useEffect(() => {
-    ref.current?.showModal();
+    const dialog = ref.current!;
+    warn("");
+    dialog.showModal();
+    return () => dialog.close();
   }, []);
   return (
-    <dialog aria-label={title} ref={ref} onCancel={close}>
+    <dialog
+      aria-label={title}
+      ref={ref}
+      onCancel={() => {
+        warn("");
+        close();
+      }}
+    >
       <div className="flex">
         <h2>{title}</h2>
-        <Icon icon={X} label="Fechar" click={close} />
+        <Icon
+          icon={X}
+          label="Fechar"
+          click={() => {
+            warn("");
+            close();
+          }}
+        />
       </div>
       {children}
+      {error && (
+        <p role="alert" className="formError">
+          {error}
+        </p>
+      )}
     </dialog>
   );
 }
@@ -174,7 +203,12 @@ export function Stats({
           <I />
           <div>
             <span>{label}</span>
-            <strong>{value ?? "—"}</strong>
+            <strong
+              aria-label={value === null ? "Sem dados" : undefined}
+              title={value === null ? "Sem dados" : undefined}
+            >
+              {value ?? "—"}
+            </strong>
           </div>
         </div>
       ))}
@@ -185,11 +219,23 @@ export function Query({
   value,
   set,
   label,
+  compact,
 }: {
   value: string;
   set: (v: string) => void;
   label: string;
+  compact?: string;
 }) {
+  const [short, change] = useState(
+    () => matchMedia("(max-width:600px)").matches,
+  );
+  useEffect(() => {
+    if (!compact) return;
+    const screen = matchMedia("(max-width:600px)");
+    const update = () => change(screen.matches);
+    screen.addEventListener("change", update);
+    return () => screen.removeEventListener("change", update);
+  }, [compact]);
   return (
     <label className="query">
       <Search size={22} />
@@ -197,7 +243,7 @@ export function Query({
         aria-label={label}
         type="search"
         value={value}
-        placeholder={label}
+        placeholder={short && compact ? compact : label}
         onChange={(e) => set(e.target.value)}
       />
     </label>
@@ -221,6 +267,7 @@ export function usePage<T>(all: T[], size: number, key: string) {
           <Icon
             icon={ChevronLeft}
             label="Anterior"
+            disabled={page === 1}
             click={() => set(Math.max(1, page - 1))}
           />
           {Array.from({ length: count }, (_, i) => i + 1)
@@ -229,6 +276,8 @@ export function usePage<T>(all: T[], size: number, key: string) {
               <button
                 className={"ico " + (i === page ? "picked" : "")}
                 key={i}
+                aria-label={"Página " + i}
+                aria-current={i === page ? "page" : undefined}
                 onClick={() => set(i)}
               >
                 {i}
@@ -237,6 +286,7 @@ export function usePage<T>(all: T[], size: number, key: string) {
           <Icon
             icon={ChevronRight}
             label="Próxima"
+            disabled={page === count}
             click={() => set(Math.min(count, page + 1))}
           />
         </div>
