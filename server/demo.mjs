@@ -7,7 +7,8 @@ import { randomBytes, randomUUID as id } from "node:crypto";
 import { services } from "../src/data.ts";
 if (process.env.NODE_ENV === "production" || process.env.DATABASE_URL)
   throw Error("Demonstração somente local");
-const origin = "http://127.0.0.1:5174";
+const port = process.env.NODE_ENV === "test" ? 5186 : 5174;
+const origin = "http://127.0.0.1:" + port;
 const app = express(),
   sessions = new Map(),
   images = new Map();
@@ -101,7 +102,7 @@ app.use(
   (req, res, next) => {
     res.set("Cache-Control", "no-store");
     if (
-      req.headers.host !== "127.0.0.1:5174" ||
+      req.headers.host !== "127.0.0.1:" + port ||
       (req.method !== "GET" && req.headers.origin !== origin)
     )
       return res.sendStatus(403);
@@ -385,10 +386,16 @@ app.post("/api/panel/:action", async (req, res) => {
 });
 app.use("/api", (_, res) => res.sendStatus(404));
 const vite = await createServer({
-  server: { middlewareMode: true, hmr: false },
+  logLevel: "error",
+  server: {
+    middlewareMode: true,
+    hmr: false,
+    ws: { host: "127.0.0.1", port: port === 5186 ? 24686 : 24678 },
+  },
+  ...(port === 5186 ? { cacheDir: "node_modules/.vite-tests" } : {}),
   mode: "demo",
 });
 app.use(vite.middlewares);
-app.listen(5174, "127.0.0.1", () =>
+app.listen(port, "127.0.0.1", () =>
   console.log(origin + "/admin/login", profile.email, initial),
 );

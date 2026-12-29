@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const origin = "http://127.0.0.1:5174";
+const origin =
+  process.env.NODE_ENV === "test"
+    ? "http://127.0.0.1:5186"
+    : "http://127.0.0.1:5174";
 function client() {
   let cookie = "";
   return async (path, body, status = 200) => {

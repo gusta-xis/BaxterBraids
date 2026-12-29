@@ -92,7 +92,8 @@ No painel, clique na etiqueta de status para ativar ou desativar um modelo. A es
 ### Testes
 
 - `npm test` valida o schema PostgreSQL em memória.
-- Para testar a demonstração, abra um terminal separado com a variável temporária DEMO_PASSWORD igual à senha exibida na inicialização. Execute `node tests/integration.mjs` e `node tests/panel.mjs`. Este último usa Microsoft Edge em modo headless. Os testes alteram o estado temporário, portanto reinicie a demonstração antes de repeti-los. As capturas ficam em node_modules.
+- `npm run test:panel` inicia uma instância descartável na porta 5186, testa a API e os fluxos no Edge e encerra a instância. Os testes não dependem da senha da porta 5174.
+- `npm run test:visual` usa a mesma porta isolada. Execute os dois comandos em sequência. O teste salva capturas em `.wrangler/depois`, mede a largura do conteúdo em seis resoluções e executa verificações de acessibilidade com axe-core em 390 e 1440 pixels. Ambos usam Microsoft Edge em modo headless. Defina CHANNEL=chrome para usar Chrome instalado.
 - `npm run build` valida os tipos e gera o frontend sem o servidor de demonstração.
 
 ### Integração definitiva pendente

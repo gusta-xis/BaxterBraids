@@ -15,6 +15,8 @@
     "dev:provador": "npm run build:provador && npx --yes wrangler@4.168.0 dev",
     "deploy:provador": "node --experimental-strip-types scripts/prepare-provador-assets.mjs && npx --yes wrangler@4.168.0 deploy --assets .wrangler/provador-assets",
     "test": "node --test tests/database.test.mjs",
+    "test:panel": "node tests/run-panel.mjs",
+    "test:visual": "node tests/run-panel.mjs --visual",
     "admin:create": "node --env-file=.env server/provision.mjs"
   },
   "dependencies": {
@@ -40,6 +42,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/react": "latest",
     "@types/react-dom": "latest",
+    "axe-core": "^4.14.1",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "typescript": "latest",
