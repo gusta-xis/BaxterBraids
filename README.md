@@ -83,6 +83,8 @@ Mulheres e homens interessados em tranças e estética capilar que buscam:
 
 ## Deploy na Vercel
 
+Para a camada PostgreSQL em desenvolvimento, consulte [NeonDB, migrations e provisionamento](docs/NEON_DATABASE.md). Use Node 24, `npm ci`, `npm test` e `npm run build`. A publicação estática abaixo cobre somente o frontend.
+
 O projeto está configurado como uma SPA Vite. O arquivo `vercel.json` define o build, a pasta de saída e o fallback necessário para que rotas como `/catalogo`, `/estilo/:id` e `/agendar/:id` funcionem quando abertas diretamente.
 
 1. Envie o repositório para o GitHub.
