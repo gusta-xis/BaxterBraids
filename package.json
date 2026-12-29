@@ -17,9 +17,11 @@
     "test": "node --test tests/database.test.mjs",
     "test:panel": "node tests/run-panel.mjs",
     "test:visual": "node tests/run-panel.mjs --visual",
+    "test:loading": "node tests/run-panel.mjs --loading",
     "admin:create": "node --env-file=.env server/provision.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/roboto": "^6.0.1",
     "@fontsource/poppins": "^6.0.0",
     "@vitejs/plugin-react": "latest",
     "better-auth": "^1.7.32",

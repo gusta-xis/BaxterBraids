@@ -244,7 +244,7 @@ export default function Catalog({
   q: string;
   search: (v: string) => void;
 }) {
-  const { data: d, run, ask } = usePanel(),
+  const { data: d, run, ask, stale } = usePanel(),
     [status, filter] = useState("Todos"),
     [cat, category] = useState(""),
     [edit, set] = useState<Model | null | undefined>();
@@ -345,7 +345,7 @@ export default function Catalog({
           }
           sub="Gerencie suas tranças, agendamentos e muito mais."
         >
-          <span className="online">Seu perfil está ativo</span>
+          {!stale&&<span className="online">Seu perfil está ativo</span>}
         </Heading>
       ) : (
         <>

@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import {
   api,
+  read,
+  AccessDenied,
   Context,
   err,
   fields,
@@ -37,10 +39,9 @@ import {
   type State,
 } from "./ui";
 import Catalog from "./Catalog";
+import { Skeleton, Retry, useRefresh } from "../loading";
 import Agenda from "./Agenda";
 import { Messages, Preferences } from "./Other";
-import "@fontsource/poppins/400.css";
-import "@fontsource/poppins/700.css";
 import "./admin.css";
 const demo = import.meta.env.DEV && import.meta.env.MODE === "demo";
 function Logo() {
@@ -121,37 +122,50 @@ export default function Admin() {
     search("");
     window.scrollTo(0, 0);
   }, [loc.pathname]);
+  const [syncError, syncWarn] = useState("");
+  const revision = useRef(0);
+  const lastSync = useRef(0);
+  function expire() {
+    revision.current++;
+    set(null);
+    syncWarn("");
+    load(false);
+    confirm(undefined);
+    open(false);
+    show("");
+    reveal(false);
+  }
+  async function validate() {
+    if (lock.current) return;
+    const version = ++revision.current;
+    try {
+      const next = await read<State>("state");
+      if (version !== revision.current) return;
+      lastSync.current = Date.now();
+      set(next);
+      syncWarn("");
+    } catch (e) {
+      if (version !== revision.current) return;
+      if (e instanceof AccessDenied) {
+        expire();
+        if (data || e.message !== "Entre para continuar.")
+          warn(data ? "Sessão encerrada. Entre novamente." : e.message);
+      } else syncWarn(err(e));
+    } finally {
+      if (version === revision.current) load(false);
+    }
+  }
   useEffect(() => {
-    let live = true;
-    const expire = () => set(null);
     window.addEventListener("expired", expire);
-    api("state")
-      .then((d) => {
-        if (live) set(d);
-      })
-      .catch((e) => {
-        if (live && err(e) !== "Entre para continuar.") warn(err(e));
-      })
-      .finally(() => {
-        if (live) load(false);
-      });
+    void validate();
     return () => {
-      live = false;
+      revision.current++;
       window.removeEventListener("expired", expire);
     };
   }, []);
-  useEffect(() => {
-    if (!data) return;
-    const t = setInterval(() => {
-      if (!lock.current)
-        api("state")
-          .then((d) => {
-            if (!lock.current) set((old) => (old ? d : null));
-          })
-          .catch(() => warn("Não foi possível atualizar o painel."));
-    }, 20000);
-    return () => clearInterval(t);
-  }, [!!data]);
+  useRefresh(Boolean(data || syncError), 20000, () => {
+    if (syncError || Date.now() - lastSync.current > 2000) void validate();
+  });
   useEffect(() => {
     const t = setTimeout(() => tell(""), 3500);
     return () => clearTimeout(t);
@@ -159,11 +173,21 @@ export default function Admin() {
   async function run(action: string, body: object, msg = "") {
     if (lock.current) return false;
     lock.current = true;
+    revision.current++;
     wait(true);
     warn("");
     tell("");
     try {
       const d = await api(action, body);
+      syncWarn("");
+      lastSync.current = Date.now();
+      if (["save", "archive", "toggle", "copy"].includes(action)) {
+        try {
+          sessionStorage.removeItem("bb.catalog.v1");
+        } catch {
+          /* armazenamento indisponível */
+        }
+      }
       if (["logout", "password", "reset", "recover"].includes(action)) {
         set(null);
         reveal(false);
@@ -199,9 +223,14 @@ export default function Admin() {
   );
   if (loading)
     return (
-      <div className="bb loading" role="status">
-        Carregando painel…
-      </div>
+      <Skeleton kind={loc.pathname === "/admin/login" ? "login" : "panel"} />
+    );
+  if (!data && syncError)
+    return (
+      <Retry
+        message={"Não foi possível validar a sessão. " + syncError}
+        retry={validate}
+      />
     );
   if (!data)
     return (
@@ -291,7 +320,9 @@ export default function Admin() {
   const p = data.profile,
     logout = () => run("logout", {});
   return (
-    <Context.Provider value={{ data, run, busy, error, warn, ask }}>
+    <Context.Provider
+      value={{ data, run, busy, error, warn, ask, stale: !!syncError }}
+    >
       <div
         className="bb shell"
         onKeyDown={(e) => {
@@ -347,6 +378,14 @@ export default function Admin() {
           </button>
         </aside>
         <main inert={menu}>
+          {syncError && (
+            <Retry
+              message={
+                syncError + " Os dados do painel podem estar desatualizados."
+              }
+              retry={validate}
+            />
+          )}
           <header ref={bar} className={"bar " + (home ? "home" : "")}>
             <button
               className="hamb"

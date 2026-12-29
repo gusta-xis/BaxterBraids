@@ -1,48 +1,108 @@
-import { useEffect, useState, createContext, useContext } from "react";
+import { useEffect, useState, createContext, useContext, useRef } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { MessageCircle, X } from "lucide-react";
-import { api, err, fields, today, br, type Model } from "./admin/ui";
+import { api, read, err, fields, today, br, type Model } from "./admin/ui";
 import { money, services, type Service } from "./data";
 import "./connected.css";
+import { Skeleton, Retry, useRefresh } from "./loading";
 export const connected =
   (import.meta.env.DEV && import.meta.env.MODE === "demo") ||
   import.meta.env.VITE_PANEL_ENABLED === "true";
 type PublicModel = Service &
   Partial<Pick<Model, "featured" | "minutes" | "subtitle">>;
 const Catalog = createContext<PublicModel[]>(services);
+const Sync = createContext({ pending: false, verified: true, failed: false });
 export const useCatalog = () => useContext(Catalog);
+export const useCatalogSync = () => useContext(Sync);
+const key = "bb.catalog.v1";
+const TTL = 30000;
+function cached() {
+  if (!connected) return;
+  try {
+    const entry = JSON.parse(sessionStorage.getItem(key) || "null");
+    const age = Date.now() - entry?.at;
+    if (
+      age >= 0 &&
+      age < TTL &&
+      Array.isArray(entry?.rows) &&
+      entry.rows.every(
+        (s: PublicModel) =>
+          typeof s?.id === "string" &&
+          typeof s.name === "string" &&
+          typeof s.price === "number" &&
+          typeof s.image === "string",
+      )
+    )
+      return entry.rows as PublicModel[];
+  } catch {
+    /* A consulta funciona mesmo com armazenamento bloqueado. */
+  }
+}
+export function CatalogSlots() {
+  const { pending, failed } = useCatalogSync();
+  return pending && !failed ? <Skeleton kind="cards" /> : null;
+}
 export function LiveCatalog({ children }: { children: React.ReactNode }) {
-  const [models, set] = useState<PublicModel[]>(),
-    [error, warn] = useState("");
+  const [models, set] = useState<PublicModel[] | undefined>(cached);
+  const [error, warn] = useState("");
+  const [verified, verify] = useState(false);
+  const stamp = useRef(0);
+  const revision = useRef(0);
   const { pathname } = useLocation();
-  useEffect(() => {
-    if (!connected) return;
-    let active = true;
-    function refresh() {
-      api("catalog")
-        .then((d) => {
-          if (active) {
-            set(d);
-            warn("");
-          }
-        })
-        .catch((e) => {
-          if (active) warn(err(e));
-        });
+  async function refresh() {
+    const n = ++revision.current;
+    try {
+      const rows = await read<PublicModel[]>("catalog");
+      if (n !== revision.current) return;
+      stamp.current = Date.now();
+      set(rows);
+      verify(true);
+      warn("");
+      try {
+        sessionStorage.setItem(
+          key,
+          JSON.stringify({ at: stamp.current, rows }),
+        );
+      } catch {
+        /* Somente em memória. */
+      }
+    } catch (e) {
+      if (n === revision.current) {
+        warn(err(e));
+        verify(false);
+      }
     }
-    refresh();
-    window.addEventListener("focus", refresh);
-    return () => {
-      active = false;
-      window.removeEventListener("focus", refresh);
-    };
+  }
+  useEffect(
+    () => () => {
+      revision.current++;
+    },
+    [],
+  );
+  useEffect(() => {
+    if (connected && Date.now() - stamp.current >= TTL) void refresh();
   }, [pathname]);
+  useRefresh(connected, TTL, refresh);
   if (!connected) return children;
-  if (!models) return <p role="status">{error || "Carregando catálogo…"}</p>;
   return (
-    <Catalog.Provider value={models}>
-      {children}
-      <Chat />
+    <Catalog.Provider value={models ?? []}>
+      <Sync.Provider value={{ pending: !models, verified, failed: !!error }}>
+        {children}
+        {error ? (
+          <Retry
+            message={
+              error +
+              (models
+                ? " Catálogo da última consulta."
+                : " Não foi possível consultar o catálogo.")
+            }
+            retry={refresh}
+          />
+        ) : models && !verified ? (
+          <small className="bb-cached">Catálogo da última consulta</small>
+        ) : null}
+        <Chat />
+      </Sync.Provider>
     </Catalog.Provider>
   );
 }
@@ -51,23 +111,30 @@ function Chat() {
     [log, set] = useState<{ text: string; mine: boolean }[]>([]),
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    function refresh() {
-      api("chat")
-        .then((d) => {
-          if (active) set(d);
-        })
-        .catch((e) => warn(err(e)));
+  const [syncError, report] = useState(""),
+    [known, ready] = useState(false);
+  const version = useRef(0);
+  async function refresh() {
+    if (busy) return;
+    const n = ++version.current;
+    try {
+      const messages = await read<typeof log>("chat");
+      if (n === version.current) {
+        set(messages);
+        report("");
+        ready(true);
+      }
+    } catch (e) {
+      if (n === version.current) report(err(e));
     }
-    refresh();
-    const t = setInterval(refresh, 8000);
+  }
+  useEffect(() => {
+    if (open) void refresh();
     return () => {
-      active = false;
-      clearInterval(t);
+      version.current++;
     };
   }, [open]);
+  useRefresh(open, 8000, refresh);
   return (
     <div className="siteChat">
       {open && (
@@ -77,7 +144,10 @@ function Chat() {
             const f = e.currentTarget;
             wait(true);
             try {
+              version.current++;
               set(await api("chat", fields(f)));
+              report("");
+              ready(true);
               f.reset();
               warn("");
             } catch (e) {
@@ -97,12 +167,24 @@ function Chat() {
               </p>
             ))}
           </div>
-          {!log.length && (
+          {syncError && (
+            <p role="alert">
+              {syncError}{" "}
+              <button
+                type="button"
+                className="button outline"
+                onClick={refresh}
+              >
+                Tentar novamente
+              </button>
+            </p>
+          )}
+          {known && !log.length && (
             <input name="name" placeholder="Seu nome" required maxLength={80} />
           )}
           <input required name="text" placeholder="Mensagem" maxLength={2000} />
           {error}
-          <button className="button" disabled={busy}>
+          <button className="button" disabled={busy || !known}>
             Enviar
           </button>
         </form>
@@ -126,6 +208,25 @@ export function LiveBooking({ review, wa }: { review?: boolean; wa: string }) {
     [busy, wait] = useState(false),
     [sent, mark] = useState(false);
   const b = loc.state;
+  const { pending, verified, failed } = useCatalogSync();
+  if (failed && !item)
+    return (
+      <main className="confirmation">
+        <Link className="button outline" to="/catalogo">
+          Voltar ao catálogo
+        </Link>
+      </main>
+    );
+  if (pending || (!verified && !item)) return <Skeleton kind="detail" />;
+  if (!item)
+    return (
+      <main className="confirmation">
+        <div>
+          <h1>Modelo indisponível</h1>
+          <Link to="/catalogo">Ver catálogo</Link>
+        </div>
+      </main>
+    );
   if (!item?.minutes)
     return (
       <main className="confirmation">
@@ -183,7 +284,7 @@ export function LiveBooking({ review, wa }: { review?: boolean; wa: string }) {
               ) : (
                 <button
                   className="button full"
-                  disabled={busy}
+                  disabled={busy || !verified}
                   onClick={async () => {
                     wait(true);
                     try {
@@ -245,7 +346,9 @@ export function LiveBooking({ review, wa }: { review?: boolean; wa: string }) {
           Observações
           <textarea name="notes" maxLength={1000} />
         </label>
-        <button className="button full">Revisar solicitação</button>
+        <button className="button full" disabled={!verified}>
+          Revisar solicitação
+        </button>
       </section>
     </form>
   );

@@ -67,34 +67,70 @@ export const Context = createContext<{
   data: State;
   run: (action: string, body: object, msg?: string) => Promise<boolean>;
   busy: boolean;
+  stale: boolean;
   error: string;
   warn: (message: string) => void;
   ask: (title: string, description: string, action: string) => Promise<boolean>;
 }>(null!);
 export const usePanel = () => useContext(Context);
+// Compartilha apenas leituras ainda em andamento. Nunca armazena respostas privadas.
+const pending = new Map<string, Promise<unknown>>();
+export function read<T>(path: "catalog" | "state" | "chat"): Promise<T> {
+  const current = pending.get(path);
+  if (current) return current as Promise<T>;
+  const request = api(path).finally(() => {
+    if (pending.get(path) === request) pending.delete(path);
+  });
+  pending.set(path, request);
+  return request;
+}
+export class AccessDenied extends Error {}
 export async function api(path: string, body?: object) {
+  if (body) pending.delete(path === "chat" ? "chat" : "state");
   const file = body instanceof File;
   const r = await fetch("/api/panel/" + path, {
     cache: "no-store",
+    signal: body ? undefined : AbortSignal.timeout(12000),
     method: body ? "POST" : "GET",
     headers: body
       ? { "Content-Type": file ? body.type : "application/json" }
       : {},
     body: file ? body : JSON.stringify(body),
   });
-  if (r.status === 401) window.dispatchEvent(new Event("expired"));
+  if ((r.status === 401 || r.status === 403) && path !== "login") {
+    if (body) window.dispatchEvent(new Event("expired"));
+    throw new AccessDenied(
+      r.status === 403 ? "Acesso não autorizado." : "Entre para continuar.",
+    );
+  }
   if (!r.headers.get("content-type")?.includes("application/json"))
     throw Error(
       r.status === 429
         ? "Muitas tentativas. Aguarde um minuto."
         : "API indisponível. Verifique o servidor.",
     );
-  const result = await r.json();
+  const result = await r.json().catch(() => {
+    throw Error("Resposta inválida do servidor.");
+  });
   if (!r.ok) throw Error(result.error || "Falha ao salvar.");
+  if (
+    !body &&
+    (path === "state"
+      ? !result?.profile ||
+        !["catalog", "bookings", "chats", "notifications", "audit"].every((k) =>
+          Array.isArray(result[k]),
+        )
+      : !Array.isArray(result))
+  )
+    throw Error("Dados indisponíveis. Verifique o servidor.");
   return result;
 }
 export const err = (e: unknown) =>
-  e instanceof Error ? e.message : "Falha na conexão.";
+  e instanceof TypeError || (e instanceof Error && e.name === "TimeoutError")
+    ? "Não foi possível conectar ao servidor."
+    : e instanceof Error
+      ? e.message
+      : "Falha na conexão.";
 export const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(
     new Date(),

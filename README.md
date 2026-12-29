@@ -93,10 +93,15 @@ No painel, clique na etiqueta de status para ativar ou desativar um modelo. A es
 
 - `npm test` valida o schema PostgreSQL em memória.
 - `npm run test:panel` inicia uma instância descartável na porta 5186, testa a API e os fluxos no Edge e encerra a instância. Os testes não dependem da senha da porta 5174.
+- `npm run test:loading` verifica a contagem de requisições, o cache público, a sessão, falhas de conexão e a recuperação com rede lenta na mesma porta isolada.
 - `npm run test:visual` usa a mesma porta isolada. Execute os dois comandos em sequência. O teste salva capturas em `.wrangler/depois`, mede a largura do conteúdo em seis resoluções e executa verificações de acessibilidade com axe-core em 390 e 1440 pixels. Ambos usam Microsoft Edge em modo headless. Defina CHANNEL=chrome para usar Chrome instalado.
 - `npm run build` valida os tipos e gera o frontend sem o servidor de demonstração.
 
 ### Integração definitiva pendente
+
+O catálogo conectado reutiliza a última resposta pública por até 30 segundos na aba atual e consulta o servidor novamente ao recarregar, retornar à aba ou recuperar a conexão. Reserve o endpoint de catálogo para campos públicos. O painel invalida a cópia da aba ao alterar os modelos. As solicitações dependem da validação do servidor. Se uma atualização falhar, a tela identifica os dados anteriores e permite tentar novamente.
+
+As respostas privadas não são persistidas no navegador pela aplicação. O painel valida a sessão antes de exibir os dados e consulta o estado a cada 20 segundos com a aba visível. Uma resposta 401 ou 403 remove o conteúdo protegido. O chat público aberto atualiza a cada 8 segundos. As leituras simultâneas do mesmo recurso compartilham uma requisição.
 
 O cliente em src/admin/ui.tsx usa JSON em /api/panel, na mesma origem, com sessão HttpOnly. A referência de desenvolvimento está em server/demo.mjs. Não publique esse servidor. O contrato de leitura está no tipo State. A API definitiva deve implementar login, logout, recuperação, troca de senha e autorização por profiles.role no servidor, com PostgreSQL, armazenamento de fotos, histórico e validações independentes do cliente. Use server/db.mjs e o guia Neon. O POST photo usa bytes JPG/PNG. GET catalog e POST book, view e chat são públicos. O histórico de chat deve sempre depender de uma sessão da cliente. Proteja as demais operações e retorne 401 se a sessão expirar.
 

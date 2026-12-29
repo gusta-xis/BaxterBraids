@@ -20,6 +20,8 @@ try {
   process.env.DEMO_PASSWORD = line.split(" ").at(-1);
   if (process.argv.includes("--visual")) {
     await import("./visual.mjs");
+  } else if (process.argv.includes("--loading")) {
+    await import("./loading.mjs");
   } else {
     await import("./integration.mjs");
     await import("./panel.mjs");

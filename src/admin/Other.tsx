@@ -22,7 +22,7 @@ const time = (n: number) =>
     minute: "2-digit",
   });
 export function Messages() {
-  const { data, run, busy, ask } = usePanel(),
+  const { data, run, busy, ask, stale } = usePanel(),
     [id, set] = useState(""),
     [q, search] = useState(""),
     [filter, choose] = useState("");
@@ -50,7 +50,7 @@ export function Messages() {
         title="Mensagens"
         sub="Responda suas clientes e acompanhe conversas."
       >
-        <span className="online">Online</span>
+        {!stale&&<span className="online">Online</span>}
       </Heading>
       <div className={"chats " + (current ? "reading" : "")}>
         <section className="surface">
