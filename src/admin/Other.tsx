@@ -206,6 +206,7 @@ export function Preferences() {
           required={required}
           defaultValue={String(p[k])}
           name={k}
+          readOnly={k === "email"}
         />
       </label>
     );

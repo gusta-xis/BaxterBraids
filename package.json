@@ -14,7 +14,7 @@
     "build:provador": "tsc -b && vite build --mode provador && node --experimental-strip-types scripts/prepare-provador-assets.mjs --site",
     "dev:provador": "npm run build:provador && npx --yes wrangler@4.168.0 dev",
     "deploy:provador": "node --experimental-strip-types scripts/prepare-provador-assets.mjs && npx --yes wrangler@4.168.0 deploy --assets .wrangler/provador-assets",
-    "test": "node --experimental-strip-types --test scripts/catalog.test.mjs scripts/privacy.test.mjs tests/database.test.mjs",
+    "test": "node --experimental-strip-types --test scripts/catalog.test.mjs scripts/privacy.test.mjs tests/database.test.mjs tests/admin-api.test.mjs",
     "test:panel": "node tests/run-panel.mjs",
     "test:visual": "node tests/run-panel.mjs --visual",
     "test:loading": "node tests/run-panel.mjs --loading",

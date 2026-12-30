@@ -259,6 +259,7 @@ export default function Admin() {
                 : "Painel administrativo"}
           </h1>
           {demo && <small>Demonstração local • dados fictícios</small>}
+          {token && <small>Use pelo menos 12 caracteres. Depois, entre com seu e-mail e a nova senha.</small>}
           {!token && (
             <label>
               E-mail
@@ -274,6 +275,7 @@ export default function Admin() {
             <div className="password">
               <label htmlFor="login-password">Senha</label>
               <input
+                key={token ? "new" : "login"}
                 id="login-password"
                 required
                 type={visible ? "text" : "password"}

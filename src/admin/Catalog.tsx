@@ -27,7 +27,8 @@ import {
   usePage,
   type Model,
 } from "./ui";
-import { categories, priceLabel } from "../data";
+import { categories as publicCategories, priceLabel } from "../data";
+const categories = [...new Set([...publicCategories, "Box braids", "Com cachos"])];
 function Editor({ item, done }: { item?: Model; done: () => void }) {
   const { run, busy } = usePanel(),
     [image, set] = useState(item?.image || ""),
@@ -104,7 +105,7 @@ function Editor({ item, done }: { item?: Model; done: () => void }) {
               <small>
                 ou arraste e solte aqui
                 <br />
-                (PNG, JPG até 5 MB)
+                (PNG, JPG até 4 MB)
               </small>
             </>
           )}

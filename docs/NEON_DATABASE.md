@@ -1,6 +1,6 @@
 # Baxter Braids no PostgreSQL
 
-O painel integrado funciona em demonstração local com dados em memória. Ele não usa o Neon. A função de saúde da Vercel continua separada da API administrativa, que ainda precisa ser implementada.
+O painel de produção usa uma conexão restrita separada da função de saúde. A demonstração local usa dados em memória. O catálogo público continua independente do painel.
 
 ## Provisionamento
 

@@ -1,21 +1,25 @@
 import pg from "pg";
 import { betterAuth } from "better-auth";
 import nodemailer from "nodemailer";
-const { DATABASE_URL, BETTER_AUTH_SECRET, APP_ORIGIN, SMTP_URL, MAIL_FROM } =
-  process.env;
+const { BETTER_AUTH_SECRET, SMTP_URL, MAIL_FROM } = process.env;
+const provisioning = process.argv[1]?.endsWith("provision.mjs") === true;
+const DATABASE_URL = provisioning ? process.env.DATABASE_URL : process.env.PANEL_DATABASE_URL;
+const APP_ORIGIN = process.env.APP_ORIGIN?.trim().replace(/\/$/, "");
 if (
   !DATABASE_URL ||
   !APP_ORIGIN ||
   !BETTER_AUTH_SECRET ||
   BETTER_AUTH_SECRET.length < 32
 )
-  throw Error("Configure DATABASE_URL, APP_ORIGIN e BETTER_AUTH_SECRET");
+  throw Error("Configure a conexão do painel, APP_ORIGIN e BETTER_AUTH_SECRET");
 const url = new URL(DATABASE_URL);
 if (!["localhost", "127.0.0.1"].includes(url.hostname))
   url.searchParams.set("sslmode", "verify-full");
 export const db = new pg.Pool({
   connectionString: url.href,
-  max: 5,
+  max: 4,
+  idleTimeoutMillis: 10000,
+  statement_timeout: 12000,
   connectionTimeoutMillis: 8000,
 });
 export const auth = betterAuth({
@@ -26,7 +30,7 @@ export const auth = betterAuth({
   session: { expiresIn: 28800, disableSessionRefresh: true },
   emailAndPassword: {
     enabled: true,
-    disableSignUp: process.argv[1]?.endsWith("provision.mjs") !== true,
+    disableSignUp: !provisioning,
     minPasswordLength: 12,
     autoSignIn: false,
     revokeSessionsOnPasswordReset: true,

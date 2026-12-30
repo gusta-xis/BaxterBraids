@@ -88,7 +88,8 @@ export class AccessDenied extends Error {}
 export async function api(path: string, body?: object) {
   if (body) pending.delete(path === "chat" ? "chat" : "state");
   const file = body instanceof File;
-  const r = await fetch("/api/panel/" + path, {
+  const endpoint = import.meta.env.DEV ? "/api/panel/" + path : "/api/panel?route=" + encodeURIComponent(path);
+  const r = await fetch(endpoint, {
     cache: "no-store",
     signal: body ? undefined : AbortSignal.timeout(12000),
     method: body ? "POST" : "GET",
@@ -333,8 +334,8 @@ export function usePage<T>(all: T[], size: number, key: string) {
   };
 }
 export async function upload(file: File) {
-  if (!["image/png", "image/jpeg"].includes(file.type) || file.size > 5242880)
-    throw Error("Selecione JPG ou PNG de até 5 MB.");
+  if (!["image/png", "image/jpeg"].includes(file.type) || file.size > 4194304)
+    throw Error("Selecione JPG ou PNG de até 4 MB.");
   return (await api("photo", file)).url as string;
 }
 export const fields = (f: HTMLFormElement) =>

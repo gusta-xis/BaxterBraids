@@ -81,9 +81,15 @@ Mulheres e homens interessados em tranças e estética capilar que buscam:
 
 ---
 
+## Painel em produção
+
+Acesse `/admin` no domínio de produção. A interface envia solicitações à função `/api/panel?route=...`. O servidor verifica sessão e papel de administrador antes de liberar catálogo, agenda, configurações, mensagens e fotos. Não há cadastro público. As alterações no painel afetam o Neon. O site público continua usando o catálogo local, o provador e o WhatsApp. O painel não importa pedidos do WhatsApp.
+
+Na Vercel configure apenas no servidor `APP_ORIGIN` (origem HTTPS exata), `BETTER_AUTH_SECRET` e `PANEL_DATABASE_URL` (credencial de execução independente de `DATABASE_URL`, sem permissão de promover usuários). A recuperação por e-mail requer `SMTP_URL` e `MAIL_FROM`. Mantenha as credenciais locais apenas em arquivos ignorados pelo Git. Não use a senha da demonstração. Antes de usar a agenda, configure os horários e revise os tempos de atendimento no catálogo do painel.
+
 ## Painel administrativo em demonstração
 
-A versão publicada mantém o catálogo local, o provador com consentimento e a solicitação via WhatsApp. O painel e a agenda integrada só ficam disponíveis em desenvolvimento. A demonstração usa tempos de atendimento fictícios e não envia fotos ao provador.
+A versão publicada mantém o catálogo local, o provador com consentimento e a solicitação via WhatsApp. O site integrado à agenda de demonstração só fica disponível em desenvolvimento. A demonstração usa tempos de atendimento fictícios e não envia fotos ao provador.
 
 Use Node 24 e execute `npm ci` e `npm run demo`. Abra [o login local](http://127.0.0.1:5174/admin/login) e use o e-mail e a senha aleatória impressos no terminal. O servidor vincula apenas 127.0.0.1 e recusa NODE_ENV=production ou DATABASE_URL no processo. Não exponha a porta por túnel. Use exclusivamente dados fictícios. Pare com Ctrl+C. Reiniciar limpa as fotos, conversas, pedidos, credenciais e edições.
 
@@ -105,9 +111,9 @@ O catálogo conectado reutiliza a última resposta pública por até 30 segundos
 
 As respostas privadas não são persistidas no navegador pela aplicação. O painel valida a sessão antes de exibir os dados e consulta o estado a cada 20 segundos com a aba visível. Uma resposta 401 ou 403 remove o conteúdo protegido. O chat público aberto atualiza a cada 8 segundos. As leituras simultâneas do mesmo recurso compartilham uma requisição.
 
-O cliente em src/admin/ui.tsx usa JSON em /api/panel, na mesma origem, com sessão HttpOnly. A referência de desenvolvimento está em server/demo.mjs. Não publique esse servidor. O contrato de leitura está no tipo State. A API definitiva deve implementar login, logout, recuperação, troca de senha e autorização por profiles.role no servidor, com PostgreSQL, armazenamento de fotos, histórico e validações independentes do cliente. Use server/db.mjs e o guia Neon. O POST photo usa bytes JPG/PNG. GET catalog e POST book, view e chat são públicos. O histórico de chat deve sempre depender de uma sessão da cliente. Proteja as demais operações e retorne 401 se a sessão expirar.
+No modo local, o cliente usa a API em memória de server/demo.mjs na mesma origem. Nunca publique o servidor de demonstração. A API de produção fica em api/panel.js.
 
-A flag `VITE_PANEL_ENABLED=true` só é considerada no desenvolvimento. Não configure a flag na Vercel. A publicação do painel depende de uma API definitiva com sessão e autorização no servidor. A demonstração não envia e-mails, não acessa o Neon e não envia mensagens ao WhatsApp automaticamente.
+A flag `VITE_PANEL_ENABLED=true` só é considerada no desenvolvimento. Não configure a flag na Vercel. A demonstração não envia e-mails, não acessa o Neon e não envia mensagens ao WhatsApp automaticamente.
 
 ## Deploy na Vercel
 
