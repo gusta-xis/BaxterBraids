@@ -1,6 +1,6 @@
 # Baxter Braids no PostgreSQL
 
-O painel de produção usa uma conexão restrita separada da função de saúde. A demonstração local usa dados em memória. O catálogo público continua independente do painel.
+O painel de produção usa uma conexão restrita separada da função de saúde. A demonstração local usa dados em memória. O catálogo público lê os serviços ativos do painel quando VITE_LIVE_CATALOG está habilitado. O seed histórico não é a fonte atual de preços ou fotografias.
 
 ## Provisionamento
 

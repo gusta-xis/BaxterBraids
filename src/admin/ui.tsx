@@ -13,6 +13,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { presentCatalog } from "../catalog";
 import type { Service } from "../data";
 export type Model = Service & {
   active: boolean;
@@ -88,7 +89,9 @@ export class AccessDenied extends Error {}
 export async function api(path: string, body?: object) {
   if (body) pending.delete(path === "chat" ? "chat" : "state");
   const file = body instanceof File;
-  const endpoint = import.meta.env.DEV ? "/api/panel/" + path : "/api/panel?route=" + encodeURIComponent(path);
+  const endpoint = import.meta.env.DEV
+    ? "/api/panel/" + path
+    : path === "catalog" ? "/api/catalog" : "/api/panel?route=" + encodeURIComponent(path);
   const r = await fetch(endpoint, {
     cache: "no-store",
     signal: body ? undefined : AbortSignal.timeout(12000),
@@ -124,6 +127,10 @@ export async function api(path: string, body?: object) {
       : !Array.isArray(result))
   )
     throw Error("Dados indisponíveis. Verifique o servidor.");
+  if (import.meta.env.PROD) {
+    if (path === "catalog") return presentCatalog(result);
+    if (Array.isArray(result?.catalog)) result.catalog = presentCatalog(result.catalog);
+  }
   return result;
 }
 export const err = (e: unknown) =>

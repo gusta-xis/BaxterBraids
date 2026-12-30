@@ -136,7 +136,7 @@ async function buildState(db, adminId) {
     db.query("SELECT day, opens, closes FROM hours ORDER BY day, opens"),
     db.query("SELECT to_char(day, 'YYYY-MM-DD') AS day FROM blocked ORDER BY day"),
     db.query(
-      'SELECT id, name, category, price::float AS price, duration, minutes, maintenance, image, description, care, subtitle, active, featured, views FROM services WHERE archived = false ORDER BY featured DESC, "createdAt" DESC',
+      'SELECT id, name, category, price::float AS price, duration, minutes, maintenance, image, description, care, subtitle, active, featured, views FROM services WHERE archived = false ORDER BY "createdAt" DESC, id',
     ),
     db.query(
       `SELECT b.id, c.name, COALESCE(c.phone, '') AS phone, b.service,

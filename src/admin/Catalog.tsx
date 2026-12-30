@@ -27,8 +27,7 @@ import {
   usePage,
   type Model,
 } from "./ui";
-import { categories as publicCategories, priceLabel } from "../data";
-const categories = [...new Set([...publicCategories, "Box braids", "Com cachos"])];
+import { categories, priceLabel } from "../data";
 function Editor({ item, done }: { item?: Model; done: () => void }) {
   const { run, busy } = usePanel(),
     [image, set] = useState(item?.image || ""),
@@ -243,7 +242,7 @@ export default function Catalog({
   const all = d.catalog.filter(
     (s) =>
       s.name.toLowerCase().includes(q.toLowerCase()) &&
-      (!cat || s.category === cat) &&
+      (!cat || s.category === cat || (cat === "Com cachos" && s.curls)) &&
       (status === "Todos" || s.active === (status === "Ativo")),
   );
   const { rows, pager } = usePage(all, dashboard ? 4 : 6, q + status + cat);
@@ -268,6 +267,7 @@ export default function Catalog({
           onChange={(e) => category(e.target.value)}
         >
           <option value="">Categorias</option>
+          <option>Com cachos</option>
           {categories.map((c) => (
             <option key={c}>{c}</option>
           ))}

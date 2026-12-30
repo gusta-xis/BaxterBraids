@@ -47,3 +47,24 @@ test('mensagem leva modelo, data completa, horário e observações', () => {
   assert.match(requestMessage('Nagô Topo', details), /Nagô Topo para 03\/01\/2027 às 16:30.*\nObservações: Cor & volume$/);
   assert.doesNotMatch(requestMessage('Nagô Topo', { ...details, notes: ' ' }), /Observações/);
 });
+
+test("a apresentação do catálogo segue o site sem sobrescrever edições nem reativar modelos", async () => {
+  const { runnerImport } = await import("vite");
+  const { presentCatalog, hasTryOnReference } = (await runnerImport("./src/catalog.ts")).module;
+  const rows = services.map(({id, name, image, price}) => ({id, name, image, price})).reverse();
+  const ordered = presentCatalog(rows);
+  assert.deepEqual(ordered.map(s => s.id), services.map(s => s.id));
+  for (const [index, row] of ordered.entries()) {
+    assert.equal(row.startingAt, services[index].startingAt);
+    assert.equal(row.curls, services[index].curls);
+    assert.deepEqual(row.cardFrame, services[index].cardFrame);
+    assert.deepEqual(row.detailFrame, services[index].detailFrame);
+    assert.ok(hasTryOnReference(row));
+  }
+  const [changed] = presentCatalog([{...rows[0], name: "Atualizado", price: 150, image: "/api/catalog?photo=outra"}]);
+  assert.equal(changed.name, "Atualizado");
+  assert.equal(changed.price, 150);
+  assert.equal(changed.cardFrame, undefined);
+  assert.equal(hasTryOnReference(changed), false);
+  assert.deepEqual(presentCatalog([]), []);
+});

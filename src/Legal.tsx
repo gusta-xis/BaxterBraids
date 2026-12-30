@@ -31,7 +31,7 @@ function Privacy() {
   return <>
     <p>A Baxter Braids é responsável por este site. Você pode consultar modelos e preços sem criar conta, enviar fotos ou informar seu nome.</p>
     <h2>Ao navegar</h2>
-    <p>A Vercel hospeda o site. Para entregar as páginas e proteger o serviço, a infraestrutura recebe dados técnicos, como endereço IP, horário e navegador. A verificação de conexão com o Neon consulta um identificador do catálogo. Ela não envia seus favoritos ou observações ao banco.</p>
+    <p>A Vercel hospeda o site. Para entregar as páginas e proteger o serviço, a infraestrutura recebe dados técnicos, como endereço IP, horário e navegador. O site consulta os modelos ativos no Neon. Essa consulta não envia seus favoritos nem suas observações ao banco.</p>
     <p>Os <Link to="/cookies">favoritos e as preferências</Link> ficam no navegador. Não usamos essas escolhas para direcionar anúncios.</p>
     <h2 id="provador">Sua foto no provador</h2>
     <p>Quando você abre o provador, consultamos a disponibilidade na Cloudflare. O serviço usa o IP para limitar tentativas. Escolher uma selfie exibe uma prévia local. Só enviamos a foto após sua autorização e o clique em “Gerar simulação grátis”.</p>

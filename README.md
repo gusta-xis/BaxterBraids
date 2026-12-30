@@ -83,13 +83,13 @@ Mulheres e homens interessados em tranças e estética capilar que buscam:
 
 ## Painel em produção
 
-Acesse `/admin` no domínio de produção. A interface envia solicitações à função `/api/panel?route=...`. O servidor verifica sessão e papel de administrador antes de liberar catálogo, agenda, configurações, mensagens e fotos. Não há cadastro público. As alterações no painel afetam o Neon. O site público continua usando o catálogo local, o provador e o WhatsApp. O painel não importa pedidos do WhatsApp.
+Acesse `/admin` no domínio de produção. A interface envia solicitações à função `/api/panel?route=...`. O servidor verifica sessão e papel de administrador antes de liberar catálogo, agenda, configurações, mensagens e fotos. Não há cadastro público. Em produção, o site e o painel consultam os mesmos serviços do Neon. A função pública `GET /api/catalog` retorna somente modelos ativos e não arquivados. O provador e a solicitação pelo WhatsApp continuam independentes da agenda administrativa. O painel não importa pedidos do WhatsApp.
 
 Na Vercel configure apenas no servidor `APP_ORIGIN` (origem HTTPS exata), `BETTER_AUTH_SECRET` e `PANEL_DATABASE_URL` (credencial de execução independente de `DATABASE_URL`, sem permissão de promover usuários). A função de saúde aceita apenas o papel `baxter_health_reader` e o painel na Vercel exige `baxter_panel_runtime`. A recuperação por e-mail requer `SMTP_URL` e `MAIL_FROM`. Mantenha as credenciais locais apenas em arquivos ignorados pelo Git. Não use a senha da demonstração. Antes de usar a agenda, configure os horários e revise os tempos de atendimento no catálogo do painel.
 
 ## Painel administrativo em demonstração
 
-A versão publicada mantém o catálogo local, o provador com consentimento e a solicitação via WhatsApp. O site integrado à agenda de demonstração só fica disponível em desenvolvimento. A demonstração usa tempos de atendimento fictícios e não envia fotos ao provador.
+O site integrado à agenda de demonstração só fica disponível em desenvolvimento. A demonstração usa tempos de atendimento fictícios e não envia fotos ao provador.
 
 Use Node 24 e execute `npm ci` e `npm run demo`. Abra [o login local](http://127.0.0.1:5174/admin/login) e use o e-mail e a senha aleatória impressos no terminal. O servidor vincula apenas 127.0.0.1 e recusa NODE_ENV=production ou DATABASE_URL no processo. Não exponha a porta por túnel. Use exclusivamente dados fictícios. Pare com Ctrl+C. Reiniciar limpa as fotos, conversas, pedidos, credenciais e edições.
 
@@ -107,7 +107,9 @@ No painel, clique na etiqueta de status para ativar ou desativar um modelo. A es
 
 ### Integração definitiva pendente
 
-O catálogo conectado reutiliza a última resposta pública por até 30 segundos na aba atual e consulta o servidor novamente ao recarregar, retornar à aba ou recuperar a conexão. Reserve o endpoint de catálogo para campos públicos. O painel invalida a cópia da aba ao alterar os modelos. As solicitações dependem da validação do servidor. Se uma atualização falhar, a tela identifica os dados anteriores e permite tentar novamente.
+Com `VITE_LIVE_CATALOG=true` no build da Vercel, a aba ativa consulta os serviços a cada 30 segundos e também ao recuperar foco ou conexão. Uma falha oferece nova tentativa, sem substituir edições por dados antigos. A demonstração local usa cache temporário da aba.
+
+O site e o painel usam o ID público para manter a ordem do catálogo original, os recortes das fotos, o filtro de cachos e a indicação de preço inicial. Novos modelos entram depois dos originais. Uma troca de foto desativa o provador daquele estilo até a preparação e validação de uma nova referência. O arquivo `src/data.ts` mantém a apresentação original e o modo local. Não reaplique a carga histórica sobre o catálogo de produção.
 
 As respostas privadas não são persistidas no navegador pela aplicação. O painel valida a sessão antes de exibir os dados e consulta o estado a cada 20 segundos com a aba visível. Uma resposta 401 ou 403 remove o conteúdo protegido. O chat público aberto atualiza a cada 8 segundos. As leituras simultâneas do mesmo recurso compartilham uma requisição.
 

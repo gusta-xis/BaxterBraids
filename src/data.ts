@@ -13,8 +13,8 @@ export type Service = {
   duration: string;
   maintenance: string;
   image: string;
-  cardFrame: PhotoFrame;
-  detailFrame: PhotoFrame;
+  cardFrame?: PhotoFrame;
+  detailFrame?: PhotoFrame;
   mirrorDetail?: boolean;
   subtitle: string;
   description: string;

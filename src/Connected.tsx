@@ -8,6 +8,8 @@ import { Skeleton, Retry, useRefresh } from "./loading";
 export const connected =
   import.meta.env.DEV &&
   (import.meta.env.MODE === "demo" || import.meta.env.VITE_PANEL_ENABLED === "true");
+// A leitura de serviços em produção não habilita chat, rastreamento ou reservas da demo.
+const remoteCatalog = connected || (import.meta.env.PROD && import.meta.env.VITE_LIVE_CATALOG === "true");
 type PublicModel = Service &
   Partial<Pick<Model, "featured" | "minutes" | "subtitle">>;
 const Catalog = createContext<PublicModel[]>(services);
@@ -58,13 +60,12 @@ export function LiveCatalog({ children }: { children: React.ReactNode }) {
       set(rows);
       verify(true);
       warn("");
-      try {
-        sessionStorage.setItem(
-          key,
-          JSON.stringify({ at: stamp.current, rows }),
-        );
-      } catch {
-        /* Somente em memória. */
+      if (connected) {
+        try {
+          sessionStorage.setItem(key, JSON.stringify({ at: stamp.current, rows }));
+        } catch {
+          /* Somente em memória. */
+        }
       }
     } catch (e) {
       if (n === revision.current) {
@@ -80,10 +81,10 @@ export function LiveCatalog({ children }: { children: React.ReactNode }) {
     [],
   );
   useEffect(() => {
-    if (connected && Date.now() - stamp.current >= TTL) void refresh();
+    if (remoteCatalog && Date.now() - stamp.current >= TTL) void refresh();
   }, [pathname]);
-  useRefresh(connected, TTL, refresh);
-  if (!connected) return children;
+  useRefresh(remoteCatalog, TTL, refresh);
+  if (!remoteCatalog) return children;
   return (
     <Catalog.Provider value={models ?? []}>
       <Sync.Provider value={{ pending: !models, verified, failed: !!error }}>
@@ -101,7 +102,7 @@ export function LiveCatalog({ children }: { children: React.ReactNode }) {
         ) : models && !verified ? (
           <small className="bb-cached">Catálogo da última consulta</small>
         ) : null}
-        <Chat />
+        {connected && <Chat />}
       </Sync.Provider>
     </Catalog.Provider>
   );

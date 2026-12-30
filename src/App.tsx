@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, useScroll, useSpring } from 'framer-motion';
 import { ArrowLeft, ArrowUpRight, CalendarDays, Check, Heart, Search, Sparkles, UserRound, MessageCircle } from 'lucide-react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { categories, priceLabel, services, type Service } from './data';
+import { categories, priceLabel, type Service } from './data';
 import { displayDay, isFutureSlot, localTime, requestMessage, times, type RequestDetails } from './booking';
+import { hasTryOnReference } from './catalog';
 import { BraidTryOn } from './BraidTryOn';
 import { FavoriteNotice, LegalLinks, LegalPage, instagram, pages, whatsapp, whatsappNumber } from './Legal';
 import { useFavorites, type Favorites } from './preferences';
@@ -126,7 +127,7 @@ function Detail({ favorites }: { favorites: Favorites }) {
         <p>{item.care}</p>
         <small>O valor pode variar conforme comprimento, volume e material.</small>
         <Link className="button full" to={`/agendar/${item.id}`}>Escolher este modelo</Link>
-        {!connected && <BraidTryOn key={item.id} item={item} />}
+        {!connected && hasTryOnReference(item) && <BraidTryOn key={item.id} item={item} />}
       </motion.section>
       {fav && !favorites.choice && <FavoriteNotice favorites={favorites} />}
       {favorites.notice && <div className="favorite-status" role="status">{favorites.notice}</div>}
@@ -135,7 +136,8 @@ function Detail({ favorites }: { favorites: Favorites }) {
 }
 function Schedule({ onReview }: { onReview: (details: RequestDetails) => void }) {
   const { id } = useParams();
-  const item = services.find(service => service.id === id);
+  const item = useCatalog().find(service => service.id === id);
+  const { pending, verified } = useCatalogSync();
   const nav = useNavigate();
   const [day, setDay] = useState('');
   const [time, setTime] = useState('');
@@ -147,11 +149,13 @@ function Schedule({ onReview }: { onReview: (details: RequestDetails) => void })
     return () => window.clearInterval(timer);
   }, []);
 
+  if (pending) return <><Header /><Skeleton kind="detail" /></>;
   if (!item) return <Navigate replace to="/catalogo" />;
-  const valid = isFutureSlot(day, time, now);
+  const valid = verified && isFutureSlot(day, time, now);
   return <><Header />
     <main><form className="schedule wrap" onSubmit={e => {
       e.preventDefault();
+      if (!verified) return;
       if (!isFutureSlot(day, time)) {
         setNow(localTime());
         return;
@@ -193,7 +197,9 @@ function Schedule({ onReview }: { onReview: (details: RequestDetails) => void })
 
 function Confirmation({ state }: { state: RequestDetails | null }) {
   const { id } = useParams();
-  const item = services.find(service => service.id === id);
+  const item = useCatalog().find(service => service.id === id);
+  const { pending, verified } = useCatalogSync();
+  if (pending) return <><Header /><Skeleton kind="detail" /></>;
   if (!item) return <Navigate replace to="/catalogo" />;
   if (!state || state.id !== id || typeof state.notes !== 'string' || !isFutureSlot(state.day, state.time)) {
     return <Navigate replace to={`/agendar/${item.id}`} />;
@@ -214,7 +220,7 @@ function Confirmation({ state }: { state: RequestDetails | null }) {
       </div>
       {whatsappNumber && <p className="data-hint">Ao abrir o WhatsApp, o aplicativo recebe o modelo, a data, a hora e suas observações. A profissional só recebe a mensagem quando você a envia. <Link to="/privacidade" target="_blank" rel="noreferrer">Privacidade</Link></p>}
       {whatsappNumber ? (
-        <button className="button full" type="button" onClick={() => {
+        <button className="button full" disabled={!verified} type="button" onClick={() => {
           window.location.assign(whatsapp + '?text=' + encodeURIComponent(requestMessage(item.name, state)));
         }}>Abrir WhatsApp <MessageCircle size={17} /></button>
       ) : (
