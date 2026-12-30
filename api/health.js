@@ -8,7 +8,11 @@ export default async function health(req, res) {
   }
 
   try {
-    const sql = neon(process.env.DATABASE_URL, {
+    const connection = process.env.DATABASE_URL;
+    if (!connection || new URL(connection).username !== 'baxter_health_reader') {
+      return res.status(503).json({ ok: false });
+    }
+    const sql = neon(connection, {
       fetchOptions: { signal: AbortSignal.timeout(8000) },
     });
     const [rows] = await sql.transaction([sql`SELECT id FROM public.services LIMIT 1`], { readOnly: true });

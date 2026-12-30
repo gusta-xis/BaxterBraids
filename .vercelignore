@@ -1,0 +1,8 @@
+.env
+.env.*
+.dev.vars*
+*.dpapi
+*.key
+*.p12
+*.pfx
+server/provision.mjs

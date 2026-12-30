@@ -2,8 +2,7 @@ import pg from "pg";
 import { betterAuth } from "better-auth";
 import nodemailer from "nodemailer";
 const { BETTER_AUTH_SECRET, SMTP_URL, MAIL_FROM } = process.env;
-const provisioning = process.argv[1]?.endsWith("provision.mjs") === true;
-const DATABASE_URL = provisioning ? process.env.DATABASE_URL : process.env.PANEL_DATABASE_URL;
+const DATABASE_URL = process.env.PANEL_DATABASE_URL;
 const APP_ORIGIN = process.env.APP_ORIGIN?.trim().replace(/\/$/, "");
 if (
   !DATABASE_URL ||
@@ -15,6 +14,8 @@ if (
 const url = new URL(DATABASE_URL);
 if (!["localhost", "127.0.0.1"].includes(url.hostname))
   url.searchParams.set("sslmode", "verify-full");
+if (process.env.VERCEL_ENV === "production" && url.username !== "baxter_panel_runtime")
+  throw Error("Use a credencial restrita do painel");
 export const db = new pg.Pool({
   connectionString: url.href,
   max: 4,
@@ -30,7 +31,7 @@ export const auth = betterAuth({
   session: { expiresIn: 28800, disableSessionRefresh: true },
   emailAndPassword: {
     enabled: true,
-    disableSignUp: !provisioning,
+    disableSignUp: true,
     minPasswordLength: 12,
     autoSignIn: false,
     revokeSessionsOnPasswordReset: true,

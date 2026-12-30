@@ -38,13 +38,20 @@ test('health faz uma leitura restrita e não revela o conteúdo nem erros do ban
     return [res.code, res.body];
   };
   try {
-    process.env.DATABASE_URL = 'postgresql://example:test@db.example.invalid/catalog';
+    const testUrl = new URL("postgresql://db.example.invalid/catalog");
+    testUrl.password = crypto.randomUUID();
     neonConfig.fetchFunction = async (_url, options) => {
       requests.push(options);
       return Response.json({ results: [{ fields: [{ name: 'id', dataTypeID: 25 }], rows: [['private-id']] }] });
     };
     assert.deepEqual(await probe('POST'), [405, { ok: false }]);
     assert.equal(requests.length, 0);
+    testUrl.username = 'unexpected_role';
+    process.env.DATABASE_URL = testUrl.href;
+    assert.deepEqual(await probe('GET'), [503, { ok: false }]);
+    assert.equal(requests.length, 0);
+    testUrl.username = 'baxter_health_reader';
+    process.env.DATABASE_URL = testUrl.href;
     assert.deepEqual(await probe('GET'), [200, { ok: true }]);
     const [request] = requests;
     assert.equal(new Headers(request.headers).get('Neon-Batch-Read-Only'), 'true');

@@ -85,7 +85,7 @@ Mulheres e homens interessados em tranças e estética capilar que buscam:
 
 Acesse `/admin` no domínio de produção. A interface envia solicitações à função `/api/panel?route=...`. O servidor verifica sessão e papel de administrador antes de liberar catálogo, agenda, configurações, mensagens e fotos. Não há cadastro público. As alterações no painel afetam o Neon. O site público continua usando o catálogo local, o provador e o WhatsApp. O painel não importa pedidos do WhatsApp.
 
-Na Vercel configure apenas no servidor `APP_ORIGIN` (origem HTTPS exata), `BETTER_AUTH_SECRET` e `PANEL_DATABASE_URL` (credencial de execução independente de `DATABASE_URL`, sem permissão de promover usuários). A recuperação por e-mail requer `SMTP_URL` e `MAIL_FROM`. Mantenha as credenciais locais apenas em arquivos ignorados pelo Git. Não use a senha da demonstração. Antes de usar a agenda, configure os horários e revise os tempos de atendimento no catálogo do painel.
+Na Vercel configure apenas no servidor `APP_ORIGIN` (origem HTTPS exata), `BETTER_AUTH_SECRET` e `PANEL_DATABASE_URL` (credencial de execução independente de `DATABASE_URL`, sem permissão de promover usuários). A função de saúde aceita apenas o papel `baxter_health_reader` e o painel na Vercel exige `baxter_panel_runtime`. A recuperação por e-mail requer `SMTP_URL` e `MAIL_FROM`. Mantenha as credenciais locais apenas em arquivos ignorados pelo Git. Não use a senha da demonstração. Antes de usar a agenda, configure os horários e revise os tempos de atendimento no catálogo do painel.
 
 ## Painel administrativo em demonstração
 
@@ -148,7 +148,7 @@ npm run dev:provador
 
 Abra `http://localhost:8787/estilo/estilo-3` e selecione **Experimentar na minha foto**. O comando inicia o Worker local com a conexão remota ao Workers AI.
 
-O build de produção usa `VITE_PROVADOR_API_URL` de `.env.production` para se conectar a `/api/provador` do Worker. Essa variável é pública e pode ser sobrescrita na Vercel para trocar o endpoint. No Worker, configure `TRY_ON_ALLOWED_ORIGIN` com a origem exata do site: protocolo e domínio, sem barra final. `wrangler.jsonc` já contém a origem pública atual do BaxterBraids.
+O build de produção usa `VITE_PROVADOR_API_URL` e `VITE_WHATSAPP_NUMBER` configurados na Vercel. No desenvolvimento copie `.env.example` para `.env.local` e preencha os valores públicos. O site usa `VITE_PROVADOR_API_URL` para se conectar a `/api/provador` do Worker. Essa variável é pública e pode ser sobrescrita na Vercel para trocar o endpoint. No Worker, configure `TRY_ON_ALLOWED_ORIGIN` com a origem exata do site: protocolo e domínio, sem barra final. `wrangler.jsonc` já contém a origem pública atual do BaxterBraids.
 
 Para publicar alterações no Worker ou nas fotos do catálogo, rode `npm run deploy:provador`. Na introdução do consentimento, publique o site primeiro para que a versão nova já envie o sinal esperado pelo Worker. O comando prepara uma referência JPEG de até 511 px para cada modelo a partir da própria foto do catálogo.
 

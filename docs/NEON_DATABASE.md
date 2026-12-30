@@ -61,9 +61,9 @@ O catálogo atual usa `duration` para a durabilidade do penteado e `minutes` par
 
 ## Conexão e primeiro acesso
 
-Use Node 24, npm ci e copie .env.example para .env. DATABASE_URL contém a URL PostgreSQL de desenvolvimento, BETTER_AUTH_SECRET um segredo aleatório de no mínimo 32 caracteres, APP_ORIGIN a origem exata e SMTP_URL e MAIL_FROM o transporte e remetente para recuperação. Nunca use prefixo VITE_ nesses campos.
+Use Node 24, npm ci e copie .env.example para .env. DATABASE_URL usa o papel baxter_health_reader com apenas SELECT (id) em services. PANEL_DATABASE_URL usa o papel baxter_panel_runtime. BETTER_AUTH_SECRET um segredo aleatório de no mínimo 32 caracteres, APP_ORIGIN a origem exata e SMTP_URL e MAIL_FROM o transporte e remetente para recuperação. Nunca use prefixo VITE_ nesses campos.
 
-Com credenciais de provisionamento, execute `npm run admin:create -- email@example.org "Nome"` em terminal privado. Substitua os argumentos. Guarde a senha aleatória exibida uma vez e troque-a ao entrar. Volte ao papel restrito para o servidor. Não versione .env.
+Somente no terminal local, use uma conexão de provisionamento em `PROVISION_DATABASE_URL` durante a criação de uma conta. Nunca configure essa variável na Vercel. Remova-a após o uso. Execute `npm run admin:create -- email@example.org "Nome"` em terminal privado. Substitua os argumentos. Digite e confirme a senha no prompt de entrada oculta. Não passe a senha por argumento. Volte ao papel restrito para o servidor. Não versione .env.
 
 ## Validação
 
